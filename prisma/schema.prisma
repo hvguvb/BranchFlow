@@ -1,0 +1,392 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OPERATIONS_MANAGER
+  BRANCH_MANAGER
+  WAREHOUSE_MANAGER
+  ACCOUNTANT
+  SALES_STAFF
+  EMPLOYEE
+}
+
+enum ReturnStatus {
+  REQUESTED
+  INSPECTED
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+enum ItemCondition {
+  SELLABLE
+  DAMAGED
+}
+
+enum TransferStatus {
+  IN_TRANSIT
+  RECEIVED
+}
+
+enum Decision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MovementKind {
+  OPENING
+  SALE
+  RETURN
+  DISPATCH
+  RECEIPT
+  ADJUSTMENT
+}
+
+model Branch {
+  id         Int             @id @default(autoincrement())
+  code       String          @unique
+  name       String
+  employees  Employee[]      @relation("Employee_branch")
+  warehouses Warehouse[]     @relation("Warehouse_branch")
+  registers  Register[]      @relation("Register_branch")
+  sales      Sale[]          @relation("Sale_branch")
+  returns    ReturnRequest[] @relation("ReturnRequest_branch")
+  events     AuditEvent[]    @relation("AuditEvent_branch")
+}
+
+model Employee {
+  id                   Int             @id @default(autoincrement())
+  branchId             Int
+  email                String          @unique
+  name                 String
+  passwordHash         String
+  active               Boolean         @default(true)
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  branch               Branch          @relation("Employee_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  roles                EmployeeRole[]  @relation("EmployeeRole_employee")
+  sessions             Session[]       @relation("Session_employee")
+  sales                Sale[]          @relation("Sale_soldBy")
+  discounts            SaleLine[]      @relation("SaleLine_grantedBy")
+  returnsOpened        ReturnRequest[] @relation("ReturnRequest_requestedBy")
+  inspections          ReturnRequest[] @relation("ReturnRequest_inspectedBy")
+  returnsReviewed      ReturnRequest[] @relation("ReturnRequest_reviewedBy")
+  refunds              Refund[]        @relation("Refund_issuedBy")
+  dispatches           Transfer[]      @relation("Transfer_dispatchedBy")
+  receipts             Transfer[]      @relation("Transfer_receivedBy")
+  adjustmentsRequested Adjustment[]    @relation("Adjustment_requestedBy")
+  adjustmentsReviewed  Adjustment[]    @relation("Adjustment_reviewedBy")
+  movements            StockMovement[] @relation("StockMovement_actor")
+  events               AuditEvent[]    @relation("AuditEvent_actor")
+}
+
+model EmployeeRole {
+  id         Int      @id @default(autoincrement())
+  employeeId Int
+  role       Role
+  employee   Employee @relation("EmployeeRole_employee", fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([employeeId, role])
+}
+
+model Session {
+  id         Int       @id @default(autoincrement())
+  employeeId Int
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  employee   Employee  @relation("Session_employee", fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([employeeId])
+}
+
+model Warehouse {
+  id       Int             @id @default(autoincrement())
+  branchId Int
+  name     String
+  branch   Branch          @relation("Warehouse_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stocks   Stock[]         @relation("Stock_warehouse")
+  sales    Sale[]          @relation("Sale_warehouse")
+  returns  ReturnRequest[] @relation("ReturnRequest_warehouse")
+  outgoing Transfer[]      @relation("Transfer_source")
+  incoming Transfer[]      @relation("Transfer_destination")
+
+  @@unique([branchId, name])
+  @@unique([id, branchId])
+}
+
+model Register {
+  id         Int      @id @default(autoincrement())
+  branchId   Int
+  name       String
+  openingSyp Decimal  @default(0) @db.Decimal(18, 2)
+  branch     Branch   @relation("Register_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sales      Sale[]   @relation("Sale_register")
+  refunds    Refund[] @relation("Refund_register")
+
+  @@unique([branchId, name])
+  @@unique([id, branchId])
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[] @relation("Product_category")
+}
+
+model Supplier {
+  id       Int               @id @default(autoincrement())
+  name     String
+  phone    String?
+  products ProductSupplier[] @relation("ProductSupplier_supplier")
+}
+
+model Product {
+  id         Int               @id @default(autoincrement())
+  sku        String            @unique
+  name       String
+  categoryId Int
+  priceSyp   Decimal           @db.Decimal(18, 2)
+  costSyp    Decimal           @db.Decimal(18, 2)
+  active     Boolean           @default(true)
+  category   Category          @relation("Product_category", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers  ProductSupplier[] @relation("ProductSupplier_product")
+  stocks     Stock[]           @relation("Stock_product")
+  sales      SaleLine[]        @relation("SaleLine_product")
+  transfers  TransferLine[]    @relation("TransferLine_product")
+
+  @@index([categoryId])
+}
+
+model ProductSupplier {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  supplierId Int
+  supplier   Supplier @relation("ProductSupplier_supplier", fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product    Product  @relation("ProductSupplier_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([productId, supplierId])
+  @@index([supplierId])
+}
+
+model Stock {
+  id           Int             @id @default(autoincrement())
+  warehouseId  Int
+  productId    Int
+  available    Int             @default(0)
+  damaged      Int             @default(0)
+  lowThreshold Int             @default(0)
+  product      Product         @relation("Stock_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse    Warehouse       @relation("Stock_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  adjustments  Adjustment[]    @relation("Adjustment_stock")
+  movements    StockMovement[] @relation("StockMovement_stock")
+
+  @@unique([warehouseId, productId])
+  @@index([productId])
+}
+
+model Sale {
+  id          Int             @id @default(autoincrement())
+  invoiceNo   String          @unique
+  branchId    Int
+  warehouseId Int
+  registerId  Int
+  soldById    Int
+  soldAt      DateTime        @default(now()) @db.Timestamptz(3)
+  branch      Branch          @relation("Sale_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse   Warehouse       @relation("Sale_warehouse", fields: [warehouseId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  register    Register        @relation("Sale_register", fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  lines       SaleLine[]      @relation("SaleLine_sale")
+  returns     ReturnRequest[] @relation("ReturnRequest_sale")
+  soldBy      Employee        @relation("Sale_soldBy", fields: [soldById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([branchId, soldAt])
+  @@index([registerId])
+}
+
+model SaleLine {
+  id           Int            @id @default(autoincrement())
+  saleId       Int
+  productId    Int
+  quantity     Int
+  unitPriceSyp Decimal        @db.Decimal(18, 2)
+  unitCostSyp  Decimal        @db.Decimal(18, 2)
+  discountSyp  Decimal        @default(0) @db.Decimal(18, 2)
+  grantedById  Int?
+  product      Product        @relation("SaleLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sale         Sale           @relation("SaleLine_sale", fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  returns      ReturnLine[]   @relation("ReturnLine_saleLine")
+  grantedBy    Employee?      @relation("SaleLine_grantedBy", fields: [grantedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movement     StockMovement? @relation("StockMovement_saleLine")
+
+  @@unique([id, saleId])
+  @@index([saleId])
+  @@index([productId])
+}
+
+model ReturnRequest {
+  id            Int          @id @default(autoincrement())
+  reference     String       @unique
+  saleId        Int
+  branchId      Int
+  warehouseId   Int
+  status        ReturnStatus @default(REQUESTED)
+  requestedById Int
+  requestedAt   DateTime     @default(now()) @db.Timestamptz(3)
+  inspectedById Int?
+  inspectedAt   DateTime?    @db.Timestamptz(3)
+  reviewedById  Int?
+  reviewedAt    DateTime?    @db.Timestamptz(3)
+  branch        Branch       @relation("ReturnRequest_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse     Warehouse    @relation("ReturnRequest_warehouse", fields: [warehouseId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  sale          Sale         @relation("ReturnRequest_sale", fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines         ReturnLine[] @relation("ReturnLine_request")
+  refund        Refund?      @relation("Refund_request")
+  requestedBy   Employee     @relation("ReturnRequest_requestedBy", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inspectedBy   Employee?    @relation("ReturnRequest_inspectedBy", fields: [inspectedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedBy    Employee?    @relation("ReturnRequest_reviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([id, saleId])
+  @@unique([id, branchId])
+  @@index([branchId, status])
+  @@index([saleId])
+}
+
+model ReturnLine {
+  id         Int            @id @default(autoincrement())
+  returnId   Int
+  saleId     Int
+  saleLineId Int
+  quantity   Int
+  received   Int?
+  condition  ItemCondition?
+  refundSyp  Decimal        @db.Decimal(18, 2)
+  request    ReturnRequest  @relation("ReturnLine_request", fields: [returnId, saleId], references: [id, saleId], onDelete: Restrict, onUpdate: Restrict)
+  saleLine   SaleLine       @relation("ReturnLine_saleLine", fields: [saleLineId, saleId], references: [id, saleId], onDelete: Restrict, onUpdate: Restrict)
+  movement   StockMovement? @relation("StockMovement_returnLine")
+
+  @@unique([returnId, saleLineId])
+  @@index([saleLineId])
+}
+
+model Refund {
+  id         Int           @id @default(autoincrement())
+  returnId   Int           @unique
+  branchId   Int
+  registerId Int
+  issuedById Int
+  paymentRef String        @unique
+  paidAt     DateTime      @default(now()) @db.Timestamptz(3)
+  register   Register      @relation("Refund_register", fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  request    ReturnRequest @relation("Refund_request", fields: [returnId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  issuedBy   Employee      @relation("Refund_issuedBy", fields: [issuedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([returnId, branchId])
+  @@index([branchId, paidAt])
+  @@index([registerId])
+}
+
+model Transfer {
+  id             Int            @id @default(autoincrement())
+  reference      String         @unique
+  fromBranchId   Int
+  toBranchId     Int
+  sourceId       Int
+  destinationId  Int
+  status         TransferStatus @default(IN_TRANSIT)
+  dispatchedById Int
+  dispatchedAt   DateTime       @default(now()) @db.Timestamptz(3)
+  receivedById   Int?
+  receivedAt     DateTime?      @db.Timestamptz(3)
+  source         Warehouse      @relation("Transfer_source", fields: [sourceId, fromBranchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  destination    Warehouse      @relation("Transfer_destination", fields: [destinationId, toBranchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  lines          TransferLine[] @relation("TransferLine_transfer")
+  dispatchedBy   Employee       @relation("Transfer_dispatchedBy", fields: [dispatchedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receivedBy     Employee?      @relation("Transfer_receivedBy", fields: [receivedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([fromBranchId, status])
+  @@index([toBranchId, status])
+}
+
+model TransferLine {
+  id         Int             @id @default(autoincrement())
+  transferId Int
+  productId  Int
+  quantity   Int
+  product    Product         @relation("TransferLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transfer   Transfer        @relation("TransferLine_transfer", fields: [transferId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements  StockMovement[] @relation("StockMovement_transferLine")
+
+  @@unique([transferId, productId])
+}
+
+model Adjustment {
+  id            Int            @id @default(autoincrement())
+  warehouseId   Int
+  productId     Int
+  recorded      Int
+  counted       Int
+  reason        String
+  requestedAs   Role
+  requestedById Int
+  requestedAt   DateTime       @default(now()) @db.Timestamptz(3)
+  decision      Decision       @default(PENDING)
+  reviewedById  Int?
+  reviewedAt    DateTime?      @db.Timestamptz(3)
+  stock         Stock          @relation("Adjustment_stock", fields: [warehouseId, productId], references: [warehouseId, productId], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy   Employee       @relation("Adjustment_requestedBy", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedBy    Employee?      @relation("Adjustment_reviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movement      StockMovement? @relation("StockMovement_adjustment")
+
+  @@index([warehouseId, decision])
+}
+
+model StockMovement {
+  id             Int           @id @default(autoincrement())
+  eventKey       String        @unique
+  warehouseId    Int
+  productId      Int
+  kind           MovementKind
+  delta          Int
+  condition      ItemCondition
+  actorId        Int
+  occurredAt     DateTime      @default(now()) @db.Timestamptz(3)
+  saleLineId     Int?
+  returnLineId   Int?
+  transferLineId Int?
+  adjustmentId   Int?
+  stock          Stock         @relation("StockMovement_stock", fields: [warehouseId, productId], references: [warehouseId, productId], onDelete: Restrict, onUpdate: Restrict)
+  actor          Employee      @relation("StockMovement_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  saleLine       SaleLine?     @relation("StockMovement_saleLine", fields: [saleLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  returnLine     ReturnLine?   @relation("StockMovement_returnLine", fields: [returnLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transferLine   TransferLine? @relation("StockMovement_transferLine", fields: [transferLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  adjustment     Adjustment?   @relation("StockMovement_adjustment", fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([warehouseId, productId, occurredAt])
+  @@unique([saleLineId])
+  @@unique([returnLineId])
+  @@unique([transferLineId, kind])
+  @@unique([adjustmentId])
+}
+
+model AuditEvent {
+  id         Int      @id @default(autoincrement())
+  branchId   Int
+  actorId    Int
+  action     String
+  entity     String
+  entityId   Int
+  details    Json
+  occurredAt DateTime @default(now()) @db.Timestamptz(3)
+  branch     Branch   @relation("AuditEvent_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor      Employee @relation("AuditEvent_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([branchId, occurredAt])
+  @@index([entity, entityId])
+}

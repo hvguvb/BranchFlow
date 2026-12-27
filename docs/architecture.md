@@ -1,0 +1,101 @@
+# BranchFlow architecture
+
+## Application boundaries
+
+Use one Express application with domain modules and one PostgreSQL database. A refund can then update a register, inventory and the original branch's sales in one transaction. Each module owns its writes. The browser only communicates with the API.
+
+| Layer | Planned responsibilities |
+| --- | --- |
+| React, TypeScript, Vite | English and Arabic views with i18next, RTL layout, Tailwind CSS, shadcn/ui and Recharts |
+| Express, TypeScript, Zod | Validate inputs, resolve the active employee, check permissions and return only permitted fields |
+| Identity | Issue short-lived JWT access tokens, rotate refresh tokens, store their hashes in Session and revoke sessions on logout |
+| Prisma and PostgreSQL | Run transactions, enforce relational constraints and preserve historical amounts in SYP |
+| Vitest and Supertest | Test authorization, API results and concurrent requests alongside the SQL checks |
+
+## Data model
+
+The [Prisma schema](../prisma/schema.prisma) defines 21 tables. The diagrams focus on the two paths that cross branch boundaries.
+
+### Sales and returns
+
+```mermaid
+erDiagram
+    Branch ||--o{ Sale : sells
+    Sale ||--|{ SaleLine : includes
+    Sale ||--o{ ReturnRequest : references
+    Branch ||--o{ ReturnRequest : receives
+    ReturnRequest ||--|{ ReturnLine : includes
+    SaleLine ||--o{ ReturnLine : identifies
+    ReturnRequest ||--o| Refund : settles
+    Register ||--o{ Refund : pays
+```
+
+A sale is a completed invoice. Store unit prices and unit costs at checkout. The discount is a total for the line. Use decimal arithmetic for SYP. A later catalog price change must never affect historical sales. A return line references both its request and original invoice line using the same sale ID.
+
+### Stock and inventory movements
+
+```mermaid
+erDiagram
+    Branch ||--o{ Warehouse : owns
+    Warehouse ||--o{ Stock : holds
+    Product ||--o{ Stock : identifies
+    Stock ||--o{ StockMovement : records
+    Stock ||--o{ Adjustment : counts
+    Adjustment ||--o| StockMovement : posts
+    Transfer ||--|{ TransferLine : includes
+    TransferLine ||--o{ StockMovement : moves
+```
+
+Each warehouse has one stock row per stocked product. Available and damaged quantities are separate. A low-stock query compares available units with the warehouse's threshold. The two warehouse references on a transfer identify its sending and receiving branches.
+
+| Module | Tables |
+| --- | --- |
+| Organization and access | Branch, Employee, EmployeeRole, Session, Warehouse, Register |
+| Catalog | Product, Category, Supplier, ProductSupplier |
+| Inventory | Stock, StockMovement, Adjustment, Transfer, TransferLine |
+| Checkout and returns | Sale, SaleLine, ReturnRequest, ReturnLine, Refund |
+| Audit | AuditEvent |
+
+## Enforcement boundaries
+
+PostgreSQL checks branch ownership of registers and warehouses on transactions, invoice consistency on returns, nonnegative balances in Stock, discount bounds, independent adjustment review and one refund per request. Unique movement keys prevent a second posting for the same source line and step. See [the initial migration](../prisma/migrations/202612270001_initial/migration.sql).
+
+The API must still enforce the following rules. These are implementation requirements for the next phase.
+
+- Resolve roles and home branch from the active employee. Require an explicit action permission as well as a branch match. Only the operations manager has global branch scope. Unspecified actions remain denied.
+- Limit invoice lookup for a cross-branch return to the exact reference and necessary fields. Use separate branch-scoped audit entries for the selling and receiving branches, linked by the return ID. Exclude costs from general audit details.
+- Use explicit field selections for every list, total, detail and export. Only the operations manager may grant discounts or query costs, profit and margins. Both export formats must use the same authorized report query.
+- Keep transaction records immutable after completion. Update stock, insert its movement and write the audit event together. A failed operation rolls back all three. No automatic stock changes occur from inserting a movement alone.
+
+## Transaction rules
+
+| Action | Server operation in one transaction |
+| --- | --- |
+| Sale | Lock affected stock rows in stable key order, verify availability, create the invoice and its lines, decrement available stock and record the sale movements. |
+| Transfer | On dispatch, debit only the source and record IN_TRANSIT. On receipt, require the destination branch and update only an IN_TRANSIT transfer. Credit destination stock once. |
+| Adjustment | Preserve the requester's role. For a warehouse manager require the local branch manager. For a branch manager require the operations manager. On approval apply counted minus recorded to current stock, preserving intervening movements. Rejection changes no stock. |
+| Return | Require local sales staff, then warehouse inspection, then branch manager review. Lock the original sale lines and check remaining quantities across all branches, including outstanding reservations. Release reservations on rejection. |
+| Refund | Require the receiving branch's accountant and an approved request. Verify inspected quantities, calculate the refundable share of the discounted price and cap cumulative refunds at the amount paid. Record payment, stock by condition, movements and REFUNDED together. |
+
+Use the invoice number, transfer reference, return reference or payment reference to identify retries. On a repeated request, verify the original payload and authorization before returning the existing result. A conflicting payload must fail.
+
+## Reporting example
+
+For the initial cash-register model, a sale credits its own register and a refund debits the receiving register. The selling branch owns both revenue and cost reversals. The [ProfitEvent view](../prisma/migrations/202612270002_profit/migration.sql) uses sale time for sales and payment time for completed refunds. Pending and rejected requests contribute nothing. A return in a later period affects that period.
+
+The following internal query illustrates gross profit per branch. The API must authorize the operations manager before executing it and bind the selected date range using an inclusive start and exclusive end.
+
+```sql
+SELECT "branchId",
+       SUM("grossSyp" - "discountSyp" - "refundSyp") AS "netSalesSyp",
+       SUM("grossSyp" - "discountSyp" - "refundSyp" - "netCostSyp") AS "profitSyp"
+FROM "ProfitEvent"
+GROUP BY "branchId";
+```
+
+## Implementation order
+
+1. Build sign-in, session rotation and shared permissions. Test cross-branch denial and financial field omission with two branches.
+2. Add branch, staff, warehouse, register and catalog management. Implement the movement ledger, low-stock alerts and adjustment approvals.
+3. Add checkout, invoices, transfers, cross-branch returns and refunds. Test simultaneous retries and competing sales on the last unit.
+4. Build the dashboard and both export formats. Compare English and Arabic outputs for identical filters, permissions and totals.
