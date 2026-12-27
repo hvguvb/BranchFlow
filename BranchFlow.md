@@ -92,6 +92,8 @@ For example, if a customer buys a product in Damascus and returns it in Aleppo, 
 
 ### Inventory transfers between branches
 
+Only warehouse managers can dispatch or confirm transfers, each at their assigned branch. Branch managers can monitor shipments involving their own branch. The Branch Operations Manager can monitor every branch. Neither management role alone grants permission to move stock.
+
 1. **Dispatch.** When the sending branch dispatches the goods, the server deducts the shipped quantities from that branch's available stock and marks the transfer **In Transit**. Neither branch can sell those units while they are in transit.
 2. **Receipt.** Only the receiving branch can confirm receipt. On confirmation, the server marks the transfer **Received**, removes the units from transit and makes them available for sale at the receiving branch.
 

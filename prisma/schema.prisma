@@ -326,6 +326,8 @@ model TransferLine {
   id         Int             @id @default(autoincrement())
   transferId Int
   productId  Int
+  sku        String
+  productName String
   quantity   Int
   product    Product         @relation("TransferLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   transfer   Transfer        @relation("TransferLine_transfer", fields: [transferId], references: [id], onDelete: Restrict, onUpdate: Restrict)

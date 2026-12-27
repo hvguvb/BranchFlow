@@ -46,7 +46,7 @@ INSERT INTO "Transfer" (reference,"fromBranchId","toBranchId","sourceId","destin
 VALUES ('T',1,2,1,2,1);
 SELECT pg_temp.expect_failure($q$UPDATE "Transfer" SET "toBranchId"=1, "destinationId"=1$q$, 'different_branches');
 SELECT pg_temp.expect_failure($q$UPDATE "Transfer" SET status='RECEIVED'$q$, 'receipt_state');
-INSERT INTO "TransferLine" ("transferId","productId",quantity) VALUES (1,1,5);
+INSERT INTO "TransferLine" ("transferId","productId",sku,"productName",quantity) VALUES (1,1,'A','A',5);
 INSERT INTO "StockMovement" ("eventKey","warehouseId","productId",kind,delta,condition,"actorId","transferLineId")
 VALUES ('send',1,1,'DISPATCH',-5,'SELLABLE',1,1);
 UPDATE "Transfer" SET status='RECEIVED', "receivedAt"=now(), "receivedById"=4;

@@ -89,6 +89,12 @@ Stock counts lock the balance before reading the recorded quantity and checking 
 
 Use the invoice number, transfer reference, return reference or payment reference to identify retries. On a repeated request, verify the original payload and authorization before returning the existing result. A conflicting payload must fail.
 
+### Stock in transit
+
+The [transfer migration](../prisma/migrations/202612280003_transfers/migration.sql) checks the employee's local warehouse role under lock. Dispatch serializes retries by reference and locks active branches, warehouses, products and source balances in a stable order. The checkout and transfer paths use the same stock rows and product order. A transfer line retains the SKU and name at dispatch. Existing lines receive the catalog labels available when the migration runs.
+
+In-transit totals derive from open transfer lines. Confirmation locks the transfer at the destination, credits the saved quantities and marks the shipment received in one transaction. A new destination balance starts with zero damaged units and a zero alert threshold. Existing thresholds and damaged units are preserved. Each transfer line links to one dispatch and one receipt movement. Each step writes an audit entry for each branch.
+
 ### Return reservations and settlement
 
 The [returns migration](../prisma/migrations/202612280002_returns/migration.sql) locks the original sale lines in ID order for requests, inspections and rejections. `ReturnCapacity` subtracts both active reservations and completed returns across all branches. Each new reservation receives its proportional share of the remaining amount after discounts, rounded to the nearest hundredth of a Syrian pound with ties rounded up. A partial inspection prorates the reservation, releasing the unused quantity and money. Returning the last unit consumes the exact remainder.

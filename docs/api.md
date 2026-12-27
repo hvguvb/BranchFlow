@@ -205,6 +205,46 @@ The server takes the recorded quantity from stock. Supply `recorded` as an optio
 
 A duplicate opening, pending count, stale count, second decision or out-of-range result returns 409. If approval would make stock negative, the request stays pending for rejection and a fresh count.
 
+## Inventory transfers
+
+Use `/api/branches/:branchId/transfers` with a bearer token. Only warehouse managers can move stock. Use the sender's branch ID for dispatch and the receiver's for confirmation. Warehouse managers and branch managers can read transfers involving their own branch. Operations can read either side across all branches.
+
+| Method | Relative path | Behavior |
+| --- | --- | --- |
+| GET | `/warehouses` | Active warehouse IDs and names at this branch. The receiving team can share its branch and warehouse IDs with the sender. |
+| POST | `/` | Dispatch 1–100 distinct products with positive whole quantities from one warehouse. |
+| GET | `/` | Up to 50 shipments by descending ID. Filter by exact `reference`, `status=IN_TRANSIT` or `RECEIVED`, and `direction=INBOUND` or `OUTBOUND`. Continue with `beforeId`. |
+| GET | `/:id` | Shipment status, route, timestamps, original SKUs, product names and quantities. |
+| GET | `/in-transit` | Incoming and outgoing units grouped by local warehouse and product, including items with no local stock row yet. |
+| POST | `/:id/receive` | Confirm the entire shipment using its original reference. This adds the dispatched quantities to the receiving warehouse. |
+
+The initial dispatch returns HTTP 201. Repeating the same dispatch with the same employee, reference, route and quantities returns the existing shipment with HTTP 200. Line order does not matter. Receipt and its exact retries return HTTP 200. An incompatible retry returns HTTP 409. References follow the invoice number rules and must be unique across transfers.
+
+A shortfall on any line returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the whole order unchanged. Damaged stock cannot be shipped. A receiving balance that would exceed the database limit returns HTTP 409 `STOCK_OUT_OF_RANGE` and the shipment stays in transit. Receipt is all-or-nothing. If the delivery differs from the manifest, leave it unconfirmed until the discrepancy is resolved.
+
+### Try a transfer in the demo
+
+1. Start a fresh `npm run api:demo`. Sign in as `damascus@example.com`. POST this body to `/api/branches/1/transfers` and save the returned `id`.
+
+```json
+{
+  "reference": "DAM-ALP-001",
+  "sourceId": 1,
+  "toBranchId": 2,
+  "destinationId": 2,
+  "lines": [{ "productId": 1, "quantity": 5 }]
+}
+```
+
+2. Sign in as `warehouse@example.com` in Aleppo. GET `/api/branches/2/transfers?direction=INBOUND&status=IN_TRANSIT`. Compare the shipment with the delivery.
+3. POST `{"reference":"DAM-ALP-001"}` to `/api/branches/2/transfers/:id/receive`, replacing `:id` with the saved ID. Repeat once to verify that the balance stays at seven.
+
+| Stage | Damascus available | In transit | Aleppo available |
+| --- | ---: | ---: | ---: |
+| Before dispatch | 40 | 0 | 2 |
+| Dispatched | 35 | 5 | 2 |
+| Received | 35 | 0 | 7 |
+
 ## Cash sales and invoices
 
 Use `/api/branches/:id/sales` with a bearer token. Sales staff and branch managers are limited to their assigned branch. Operations can use every route across branches.
