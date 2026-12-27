@@ -1,6 +1,6 @@
 # BranchFlow
 
-BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, inventory reads and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
+BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, management of branches and employees, [warehouses, categories and suppliers](docs/api.md#warehouses-categories-and-suppliers), inventory reads and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
 
 ## Try the backend locally
 

@@ -67,6 +67,12 @@ The [employee and manager API](api.md) implements sign-in, session rotation, bra
 - Use explicit field selections for every list, total, detail and export. Only the operations manager may grant discounts or query costs, profit and margins. Both export formats must use the same authorized report query.
 - Keep transaction records immutable after completion. Update stock, insert its movement and write the audit event together. A failed operation rolls back all three. No automatic stock changes occur from inserting a movement alone.
 
+### Inventory administration
+
+The [inventory migration](../prisma/migrations/202612270004_inventory_setup/migration.sql) keeps each warehouse in one branch. Categories and suppliers belong to the company. Their audit events use a null branch ID, and the database requires a branch ID for every other entity. Branch-scoped audit queries must exclude company-wide events.
+
+The server checks the operations role before a change. PostgreSQL rechecks the role under lock and records the change and its audit entry together. Archiving retains historical links. When implementing stock movements and product edits, lock the referenced warehouse, category or supplier and verify it is active before attaching new work.
+
 ## Transaction rules
 
 | Action | Server operation in one transaction |

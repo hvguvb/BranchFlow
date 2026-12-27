@@ -78,7 +78,7 @@ export function repository(sql: Sql) {
                 ELSE '{}'::jsonb END AS data
         FROM "Stock" s JOIN "Warehouse" w ON w.id = s."warehouseId"
         JOIN "Product" p ON p.id = s."productId"
-        WHERE w."branchId" = ${branch} ORDER BY w.id, p.id`;
+        WHERE w."branchId" = ${branch} AND w."archivedAt" IS NULL ORDER BY w.id, p.id`;
     },
 
     async summary(branch: number, from: string, to: string, financials: boolean) {

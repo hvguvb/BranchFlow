@@ -7,6 +7,7 @@ import { accessSeconds, accessTokens, credentials, digest, newRefreshToken, pass
 import { canReadBranch, isOperations, type Employee } from './permissions.ts';
 import { repository, type Session, type Sql } from './repository.ts';
 import { managementRoutes } from './management.ts';
+import { inventoryRoutes } from './inventory.ts';
 import { pathId } from './validation.ts';
 
 const period = z.strictObject({
@@ -95,6 +96,8 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     next();
   });
   api.get('/auth/me', (_req, res) => res.json(res.locals.actor));
+  api.use('/categories', inventoryRoutes(sql, 'Category'));
+  api.use('/suppliers', inventoryRoutes(sql, 'Supplier'));
   api.use('/branches', managementRoutes(sql));
   api.get('/branches', async (req, res) => {
     const actor: Employee = res.locals.actor;
@@ -116,6 +119,7 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     next();
   });
   api.get('/branches/:id', (_req, res) => res.json(res.locals.branchRecord));
+  api.use('/branches/:id/warehouses', inventoryRoutes(sql, 'Warehouse'));
   api.get('/branches/:id/staff', async (_req, res) => {
     res.json(await store.staff(res.locals.branch));
   });

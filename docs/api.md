@@ -113,6 +113,39 @@ try {
 }
 ```
 
+## Warehouses, categories and suppliers
+
+Use the bearer token from sign-in. The first release treats categories and suppliers as company-wide directories. Only the Branch Operations Manager can view these directories, see archived records or make changes. Branch managers can list and inspect active warehouses in their assigned branch.
+
+| Collection | Creation fields | Example |
+| --- | --- | --- |
+| `/api/branches/:id/warehouses` | `name` | `{"name":"مستودع حلب"}` |
+| `/api/categories` | `name` | `{"name":"Chargers"}` |
+| `/api/suppliers` | `name`, optional `phone` | `{"name":"Parts Supply","phone":"+963 11 1234567"}` |
+
+The same methods apply to each collection.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | Collection | Active records sorted by name, optionally filtered by `?q=term`. Use `?archived=true` to list archived records instead. |
+| GET | Collection plus `/:recordId` | One matching record, or 404 |
+| POST | Collection | Create a record and return 201 |
+| PATCH | Collection plus `/:recordId` | Edit the name or supplier phone. Send `{"phone":null}` to clear a phone number. |
+| DELETE | Collection plus `/:recordId` | Archive the record and return 204 |
+| PATCH | Collection plus `/:recordId` | Send `{"archived":false}` to restore the record. |
+
+Warehouse names are unique within a branch. Category names are unique across the company. Archiving preserves the name and history. An archive request returns 409 for warehouses holding available or damaged stock, transfers in transit, pending adjustments or open returns. A category or supplier linked to an active product also returns 409.
+
+To try the endpoints in the disposable demo, use the operations account and the `$base` and `$headers` variables from the sign-in example before logging out.
+
+```powershell
+$url = "$base/branches/2/warehouses"
+$warehouse = Invoke-RestMethod $url -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"North annex"}'
+Invoke-RestMethod "${url}?q=annex" -Headers $headers
+Invoke-RestMethod "$url/$($warehouse.id)" -Method Delete -Headers $headers
+Invoke-RestMethod "$url/$($warehouse.id)" -Method Patch -Headers $headers -ContentType 'application/json' -Body '{"archived":false}'
+```
+
 ## Test without a running application database
 
 With the backend dependencies installed, set `PG_BIN` to your local PostgreSQL server tools directory and run `npm run test:api`. Vitest and Supertest exercise the HTTP endpoints against an isolated database using PostgreSQL single-user mode. This checks the SQL and HTTP responses. It does not exercise the Prisma driver, network concurrency or a production deployment.

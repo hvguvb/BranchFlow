@@ -93,6 +93,33 @@ BEGIN
 END;
 $$;
 
+-- Test pending work independently from positive stock balances.
+UPDATE "Stock" SET available=0, damaged=0;
+
+DO $$
+BEGIN
+  IF warehouse_in_use(1) OR warehouse_in_use(2) THEN
+    RAISE EXCEPTION 'Closed transactions should not block an empty warehouse';
+  END IF;
+  INSERT INTO "Transfer" (reference,"fromBranchId","toBranchId","sourceId","destinationId","dispatchedById")
+  VALUES ('T2',1,2,1,2,1);
+  IF NOT warehouse_in_use(1) OR NOT warehouse_in_use(2) THEN
+    RAISE EXCEPTION 'Both ends of an in-transit transfer must stay open';
+  END IF;
+  UPDATE "Transfer" SET status='RECEIVED', "receivedAt"=now(), "receivedById"=4 WHERE reference='T2';
+  INSERT INTO "ReturnRequest" (reference,"saleId","branchId","warehouseId","requestedById")
+  VALUES ('R2',1,2,2,3);
+  IF NOT warehouse_in_use(2) THEN RAISE EXCEPTION 'Open return must block archiving'; END IF;
+  INSERT INTO "Adjustment" ("warehouseId","productId",recorded,counted,reason,"requestedAs","requestedById")
+  VALUES (1,1,0,1,'Found item','WAREHOUSE_MANAGER',1);
+  IF NOT warehouse_in_use(1) THEN RAISE EXCEPTION 'Pending adjustment must block archiving'; END IF;
+END;
+$$;
+
+SELECT pg_temp.expect_failure($q$
+  INSERT INTO "AuditEvent" ("actorId",action,entity,"entityId",details) VALUES (2,'UPDATE','Warehouse',1,'{}')
+$q$, 'audit_scope');
+
 SELECT 'BRANCHFLOW_TESTS_PASSED';
 
 ROLLBACK;

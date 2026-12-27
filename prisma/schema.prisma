@@ -113,6 +113,7 @@ model Warehouse {
   id       Int             @id @default(autoincrement())
   branchId Int
   name     String
+  archivedAt DateTime?     @db.Timestamptz(3)
   branch   Branch          @relation("Warehouse_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   stocks   Stock[]         @relation("Stock_warehouse")
   sales    Sale[]          @relation("Sale_warehouse")
@@ -138,16 +139,18 @@ model Register {
 }
 
 model Category {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  products Product[] @relation("Product_category")
+  id         Int       @id @default(autoincrement())
+  name       String    @unique
+  archivedAt DateTime? @db.Timestamptz(3)
+  products   Product[] @relation("Product_category")
 }
 
 model Supplier {
-  id       Int               @id @default(autoincrement())
-  name     String
-  phone    String?
-  products ProductSupplier[] @relation("ProductSupplier_supplier")
+  id         Int               @id @default(autoincrement())
+  name       String
+  phone      String?
+  archivedAt DateTime?         @db.Timestamptz(3)
+  products   ProductSupplier[] @relation("ProductSupplier_supplier")
 }
 
 model Product {
@@ -380,14 +383,14 @@ model StockMovement {
 
 model AuditEvent {
   id         Int      @id @default(autoincrement())
-  branchId   Int
+  branchId   Int?
   actorId    Int
   action     String
   entity     String
   entityId   Int
   details    Json
   occurredAt DateTime @default(now()) @db.Timestamptz(3)
-  branch     Branch   @relation("AuditEvent_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch     Branch?  @relation("AuditEvent_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor      Employee @relation("AuditEvent_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([branchId, occurredAt])
