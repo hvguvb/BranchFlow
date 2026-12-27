@@ -8,6 +8,8 @@ import { canReadBranch, isOperations, type Employee } from './permissions.ts';
 import { repository, type Session, type Sql } from './repository.ts';
 import { managementRoutes } from './management.ts';
 import { inventoryRoutes } from './inventory.ts';
+import { productRoutes } from './products.ts';
+import { stockRoutes } from './stock.ts';
 import { pathId } from './validation.ts';
 
 const period = z.strictObject({
@@ -98,6 +100,9 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
   api.get('/auth/me', (_req, res) => res.json(res.locals.actor));
   api.use('/categories', inventoryRoutes(sql, 'Category'));
   api.use('/suppliers', inventoryRoutes(sql, 'Supplier'));
+  api.use('/products', productRoutes(sql));
+  // Stock counts have their own two-level approval policy, independent of staff management.
+  api.use('/branches/:branchId/inventory', stockRoutes(sql));
   api.use('/branches', managementRoutes(sql));
   api.get('/branches', async (req, res) => {
     const actor: Employee = res.locals.actor;
@@ -129,9 +134,6 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     const [employee] = await store.staff(res.locals.branch, employeeId.data);
     if (!employee) return deny(res, 404, 'EMPLOYEE_NOT_FOUND');
     res.json(employee);
-  });
-  api.get('/branches/:id/inventory', async (_req, res) => {
-    res.json(await store.inventory(res.locals.branch, isOperations(res.locals.actor)));
   });
   api.get('/branches/:id/sales-summary', async (req, res) => {
     const dates = period.safeParse(req.query);

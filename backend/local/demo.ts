@@ -24,6 +24,7 @@ const server = app.listen(port, '127.0.0.1', () => {
   console.log('Local demo at http://127.0.0.1:' + address.port);
   console.log('Operations manager: ops@example.com');
   console.log('Aleppo manager: manager@example.com');
+  console.log('Aleppo warehouse manager: warehouse@example.com');
   console.log('Temporary demo password:', password);
   console.log('Stop with Ctrl+C. All demo data will be discarded.');
 });

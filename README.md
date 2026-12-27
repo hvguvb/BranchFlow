@@ -1,6 +1,6 @@
 # BranchFlow
 
-BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, management of branches and employees, [warehouses, categories and suppliers](docs/api.md#warehouses-categories-and-suppliers), inventory reads and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
+BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, [product pricing](docs/api.md#products-and-skus), [warehouse inventory, alerts and adjustment approvals](docs/api.md#warehouse-stock-and-counts), and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
 
 ## Try the backend locally
 
@@ -13,7 +13,7 @@ Pop-Location
 npm run api:demo
 ```
 
-The demo prints a temporary password for two sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. See [the sign-in example](docs/api.md#try-the-disposable-demo) to compare the two roles. Stop it with Ctrl+C to discard the sample data.
+The demo prints a temporary password for three sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. Try [signing in](docs/api.md#try-the-disposable-demo) and [approving a stock count](docs/api.md#try-a-count-in-the-demo). Stop it with Ctrl+C to discard the sample data.
 
 ## Run the database checks
 

@@ -69,9 +69,11 @@ The [employee and manager API](api.md) implements sign-in, session rotation, bra
 
 ### Inventory administration
 
-The [inventory migration](../prisma/migrations/202612270004_inventory_setup/migration.sql) keeps each warehouse in one branch. Categories and suppliers belong to the company. Their audit events use a null branch ID, and the database requires a branch ID for every other entity. Branch-scoped audit queries must exclude company-wide events.
+The [inventory migration](../prisma/migrations/202612270004_inventory_setup/migration.sql) keeps each warehouse in one branch. Categories, suppliers and products belong to the company. Their audit events use a null branch ID, and the database requires a branch ID for other entities. Branch-scoped audit queries must exclude company-wide events.
 
-The server checks the operations role before a change. PostgreSQL rechecks the role under lock and records the change and its audit entry together. Archiving retains historical links. When implementing stock movements and product edits, lock the referenced warehouse, category or supplier and verify it is active before attaching new work.
+The [product and stock migration](../prisma/migrations/202612270005_products_stock/migration.sql) rechecks roles under lock and records changes and audit entries together. Product edits validate active category and supplier links. SKU uniqueness ignores case and surrounding spaces. Stock setup locks the active branch, warehouse and product. A positive opening balance creates a movement, while a zero opening only creates the stock row and audit entry.
+
+Stock counts lock the balance before reading the recorded quantity and checking for a pending request. Review locks the request, verifies the reviewer against the saved requester role, and locks the current stock row before applying the difference. The movement has a unique adjustment ID. Alerts use the current sellable quantity and exclude damaged units.
 
 ## Transaction rules
 

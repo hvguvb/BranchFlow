@@ -26,7 +26,7 @@ afterAll(() => db.close());
 
 it('rejects a second bootstrap and keeps the original account', async () => {
   await expect(bootstrap(db.sql, admin)).rejects.toThrow('Already initialized');
-  expect(await db.sql`SELECT to_jsonb(count(*)) AS data FROM "Employee"`).toEqual([2]);
+  expect(await db.sql`SELECT to_jsonb(count(*)) AS data FROM "Employee"`).toEqual([3]);
 }, 15000);
 
 it('identifies the API at the printed demo URL and keeps unknown routes as 404s', async () => {
@@ -71,8 +71,8 @@ it('restricts branch managers and applies role and account changes immediately',
   expect((await get('branches', token).expect(200)).body).toEqual([{ id: 2, code: 'ALP', name: 'Aleppo' }]);
   for (const route of ['staff','inventory','sales-summary']) await get('branches/1/' + route, token).expect(403);
   const staff = await get('branches/2/staff', token).expect(200);
-  expect(staff.body).toHaveLength(1);
-  expect(staff.body[0]).not.toHaveProperty('passwordHash');
+  expect(staff.body.map((member: {id: number}) => member.id)).toEqual([2, 3]);
+  for (const member of staff.body) expect(member).not.toHaveProperty('passwordHash');
   const stock = await get('branches/2/inventory?financials=true', token).expect(200);
   expect(stock.body).toHaveLength(1);
   expect(stock.body[0].available).toBe(2);

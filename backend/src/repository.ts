@@ -70,15 +70,21 @@ export function repository(sql: Sql) {
           AND (${employeeId ?? 0} = 0 OR e.id = ${employeeId ?? 0}) ORDER BY e.id`;
     },
 
-    inventory(branch: number, financials: boolean) {
+    inventory(branch: number, financials: boolean, alerts: boolean,
+      { warehouseId = 0, productId = 0, q = '' }: { warehouseId?: number; productId?: number; q?: string }) {
       return sql`SELECT jsonb_build_object('warehouseId', w.id, 'warehouse', w.name,
         'productId', p.id, 'sku', p.sku, 'name', p.name, 'priceSyp', p."priceSyp"::text,
-        'available', s.available, 'damaged', s.damaged, 'lowStock', s.available <= s."lowThreshold")
+        'available', s.available, 'damaged', s.damaged, 'lowThreshold', s."lowThreshold",
+        'lowStock', s.available <= s."lowThreshold")
         || CASE WHEN ${Number(financials)} = 1 THEN jsonb_build_object('costSyp', p."costSyp"::text)
                 ELSE '{}'::jsonb END AS data
         FROM "Stock" s JOIN "Warehouse" w ON w.id = s."warehouseId"
         JOIN "Product" p ON p.id = s."productId"
-        WHERE w."branchId" = ${branch} AND w."archivedAt" IS NULL ORDER BY w.id, p.id`;
+        WHERE w."branchId" = ${branch} AND w."archivedAt" IS NULL AND p.active
+          AND (${warehouseId}=0 OR w.id=${warehouseId}) AND (${productId}=0 OR p.id=${productId})
+          AND (${Number(alerts)}=0 OR s.available <= s."lowThreshold")
+          AND (strpos(lower(p.name),lower(${q}::text))>0 OR strpos(lower(p.sku),lower(${q}::text))>0)
+        ORDER BY w.id, p.id`;
     },
 
     async summary(branch: number, from: string, to: string, financials: boolean) {

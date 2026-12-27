@@ -146,6 +146,65 @@ Invoke-RestMethod "$url/$($warehouse.id)" -Method Delete -Headers $headers
 Invoke-RestMethod "$url/$($warehouse.id)" -Method Patch -Headers $headers -ContentType 'application/json' -Body '{"archived":false}'
 ```
 
+## Products and SKUs
+
+The Branch Operations Manager manages the company catalog. Branch and warehouse managers see stocked items through the branch inventory endpoints below. Purchasing costs appear only for operations. Use JSON with a bearer token.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/products` | Filter by `q` (name or SKU), `categoryId`, `supplierId` or `archived=true` |
+| GET | `/api/products/:id` | Read one product. Include `?archived=true` for an inactive item. |
+| POST | `/api/products` | Create a product using the fields below |
+| PATCH | `/api/products/:id` | Change selected fields or restore with `{"active":true}` |
+| DELETE | `/api/products/:id` | Archive an unused product and retain its SKU and history |
+
+```json
+{
+  "sku": "CBL-02",
+  "name": "USB cable",
+  "categoryId": 1,
+  "supplierIds": [1],
+  "priceSyp": "1500.00",
+  "costSyp": "900.00"
+}
+```
+
+SKUs are trimmed and normalized to uppercase. Use 1–64 letters A–Z, digits, dots, underscores or hyphens, starting with a letter or digit. Archived SKUs stay reserved. Use nonnegative SYP amounts with up to two decimal places. Decimal strings preserve full precision. Changes affect the catalog, leaving existing invoice lines unchanged. The optional `supplierIds` array replaces all supplier links when present. An empty array clears them.
+
+A product cannot be archived with available or damaged stock, pending adjustments, transfers in transit or open returns. Restoring it requires an active category and active suppliers. Include replacement links in the restore request if needed.
+
+## Warehouse stock and counts
+
+Use the prefix `/api/branches/:id/inventory` for every path in this table. Operations can inspect all branches. Branch and warehouse managers are limited to their assigned branch. Warehouse managers see only their own adjustment requests.
+
+| Method | Relative path | Request or result |
+| --- | --- | --- |
+| GET | `/` | Stock by warehouse, including available and damaged units, selling price, threshold and alert status |
+| GET | `/alerts` | Current rows where available units are at or below the threshold |
+| GET | `/movements` | Posted movements, newest first |
+| POST | `/stock` | Operations opens a balance once with `warehouseId`, `productId`, `available` and optional `lowThreshold` (default 0) |
+| PATCH | `/stock` | Operations updates `lowThreshold` for a `warehouseId` and `productId` pair |
+| POST | `/adjustments` | Submit a physical count for available units and a reason |
+| GET | `/adjustments` | Review history with `canReview`. Filter by `decision=PENDING`, `APPROVED` or `REJECTED`. |
+| PATCH | `/adjustments/:id` | Decide with `{"decision":"APPROVED"}` or `{"decision":"REJECTED"}` |
+
+All collection reads support `warehouseId` and `productId` filters. Inventory and alert reads also support `q` for a product name or SKU. Alerts are computed on request. A zero balance with a zero threshold is out of stock and appears in alerts.
+
+### Try a count in the demo
+
+1. Sign in as `warehouse@example.com`. GET `/api/branches/2/inventory/alerts` shows two cables at the threshold of two.
+2. POST the following JSON to `/api/branches/2/inventory/adjustments`. Save the returned ID. The recorded balance stays at two.
+3. Sign in as `manager@example.com`. PATCH `/api/branches/2/inventory/adjustments/:id` with `{"decision":"APPROVED"}`. Check the movement history for a single deduction of one.
+4. If the branch manager submits a count, sign in as `ops@example.com` to review it instead.
+
+```json
+{"warehouseId":2,"productId":1,"recorded":2,"counted":1,"reason":"Shelf count found one cable"}
+```
+
+The server takes the recorded quantity from stock. Supply `recorded` as an optional check against stale data. If both manager roles apply, the default is `BRANCH_MANAGER`. Specify `requestedAs` to select either role held at that branch. Nobody can review their own request. An approval adds the difference between counted and recorded to the latest balance. Rejection posts no movement.
+
+A duplicate opening, pending count, stale count, second decision or out-of-range result returns 409. If approval would make stock negative, the request stays pending for rejection and a fresh count.
+
 ## Test without a running application database
 
 With the backend dependencies installed, set `PG_BIN` to your local PostgreSQL server tools directory and run `npm run test:api`. Vitest and Supertest exercise the HTTP endpoints against an isolated database using PostgreSQL single-user mode. This checks the SQL and HTTP responses. It does not exercise the Prisma driver, network concurrency or a production deployment.
