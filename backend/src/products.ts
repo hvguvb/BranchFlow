@@ -2,14 +2,9 @@ import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
 import { isOperations } from './permissions.ts';
 import type { Sql } from './repository.ts';
-import { displayName, id, pathId } from './validation.ts';
+import { amount, displayName, id, pathId } from './validation.ts';
 
 const sku = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/);
-// Accept ordinary JSON prices or exact decimal strings up to NUMERIC(18,2).
-const amount = z.union([
-  z.string(),
-  z.number().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).transform(String),
-]).pipe(z.string().regex(/^(0|[1-9]\d{0,15})(\.\d{1,2})?$/));
 const product = z.strictObject({
   sku, name: displayName, categoryId: id, priceSyp: amount, costSyp: amount,
   supplierIds: z.array(id).max(100).refine(values => values.length === new Set(values).size).optional(),

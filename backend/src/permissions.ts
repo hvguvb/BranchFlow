@@ -17,6 +17,9 @@ export const isOperations = (actor: Employee) => actor.roles.includes('OPERATION
 export const canReadBranch = (actor: Employee, id: number) =>
   isOperations(actor) || (actor.roles.includes('BRANCH_MANAGER') && actor.branchId === id);
 
+export const canSell = (actor: Employee, id: number) =>
+  isOperations(actor) || (actor.roles.includes('SALES_STAFF') && actor.branchId === id);
+
 export function canReviewAdjustment(
   actor: Employee,
   request: { branchId: number; requestedById: number; requestedAs: Role },

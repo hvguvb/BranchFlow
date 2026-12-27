@@ -1,0 +1,115 @@
+import express, { type Response } from 'express';
+import { z } from 'zod';
+import { canReadBranch, canSell, isOperations, type Employee } from './permissions.ts';
+import { repository, type Sql } from './repository.ts';
+import { amount, displayName, id, pathId } from './validation.ts';
+
+const register = z.strictObject({ name: displayName, openingSyp: amount.default('0') });
+const reference = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/);
+const line = z.strictObject({ productId: id, quantity: id, discountSyp: amount.default('0') });
+const checkout = z.strictObject({
+  invoiceNo: reference, warehouseId: id, registerId: id,
+  lines: z.array(line).min(1).max(100)
+    .refine(lines => new Set(lines.map(item => item.productId)).size === lines.length),
+});
+const history = z.strictObject({ invoiceNo: reference.optional(), beforeId: pathId.optional() });
+const statusCodes = {
+  FORBIDDEN: 403, BRANCH_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, WAREHOUSE_NOT_FOUND: 404,
+  PRODUCT_NOT_FOUND: 404, INVALID_REQUEST: 400, INVALID_DISCOUNT: 400,
+  INVOICE_CONFLICT: 409, REGISTER_EXISTS: 409, INSUFFICIENT_STOCK: 409,
+};
+type Failure = { error: keyof typeof statusCodes };
+const invalid = (res: Response) => res.status(400).json({ error: 'INVALID_REQUEST' });
+const forbidden = (res: Response) => res.status(403).json({ error: 'FORBIDDEN' });
+
+export function salesRoutes(sql: Sql) {
+  const router = express.Router({ mergeParams: true });
+  const store = repository(sql);
+  router.use(async (req, res, next) => {
+    const home = pathId.safeParse(req.params.branchId);
+    if (!home.success) return invalid(res);
+    const actor: Employee = res.locals.actor;
+    if (!canReadBranch(actor, home.data) && !canSell(actor, home.data)) return forbidden(res);
+    if (!(await store.branches(home.data)).length) return res.status(404).json({ error: 'BRANCH_NOT_FOUND' });
+    res.locals.branch = home.data;
+    next();
+  });
+  router.use(express.json({ limit: '24kb' }));
+
+  router.get('/registers', async (_req, res) => {
+    const home: number = res.locals.branch;
+    if (!canReadBranch(res.locals.actor, home)) return forbidden(res);
+    res.json(await sql`SELECT jsonb_build_object('id',id,'branchId',"branchId",'name',name,
+      'openingSyp',"openingSyp"::text,'balanceSyp',"balanceSyp"::text) AS data
+      FROM "RegisterBalance" WHERE "branchId"=${home} ORDER BY id`);
+  });
+
+  router.post('/registers', async (req, res) => {
+    const home: number = res.locals.branch;
+    if (!canReadBranch(res.locals.actor, home)) return forbidden(res);
+    const body = register.safeParse(req.body);
+    if (!body.success) return invalid(res);
+    const [result] = await sql<Failure | { id: number }>`SELECT open_register(
+      ${res.locals.actor.id}::int,${home}::int,${body.data.name}::text,${body.data.openingSyp}::numeric) AS data`;
+    if (!result) throw new Error('Missing register result');
+    if ('error' in result) return res.status(statusCodes[result.error]).json(result);
+    res.status(201).json(result);
+  });
+
+  // A cashier can select a till and sellable items without viewing cash or stock balances.
+  router.get('/checkout', async (_req, res) => {
+    const home: number = res.locals.branch;
+    if (!canSell(res.locals.actor, home)) return forbidden(res);
+    const registers = await sql`SELECT jsonb_build_object('id',id,'name',name) AS data
+      FROM "Register" WHERE "branchId"=${home} ORDER BY id`;
+    const products = await sql`SELECT jsonb_build_object('warehouseId',w.id,'warehouse',w.name,
+      'productId',p.id,'sku',p.sku,'name',p.name,'priceSyp',p."priceSyp"::text) AS data
+      FROM "Stock" s JOIN "Warehouse" w ON w.id=s."warehouseId"
+      JOIN "Product" p ON p.id=s."productId"
+      WHERE w."branchId"=${home} AND w."archivedAt" IS NULL AND p.active AND s.available>0
+      ORDER BY w.id,p.id`;
+    res.json({ registers, products });
+  });
+
+  router.post('/', async (req, res) => {
+    const actor: Employee = res.locals.actor;
+    if (!canSell(actor, res.locals.branch)) return forbidden(res);
+    const body = checkout.safeParse(req.body);
+    if (!body.success) return invalid(res);
+    const { invoiceNo, warehouseId, registerId, lines } = body.data;
+    if (!isOperations(actor) && lines.some(item => /[1-9]/.test(item.discountSyp))) return forbidden(res);
+    const [result] = await sql<Failure | { created: boolean; invoice: unknown }>`SELECT checkout_sale(
+      ${actor.id}::int,${res.locals.branch}::int,${warehouseId}::int,${registerId}::int,
+      ${invoiceNo}::text,${JSON.stringify(lines)}::jsonb) AS data`;
+    if (!result) throw new Error('Missing checkout result');
+    if ('error' in result) return res.status(statusCodes[result.error]).json(result);
+    res.status(result.created ? 201 : 200).json(result.invoice);
+  });
+
+  router.get('/', async (req, res) => {
+    if (!canReadBranch(res.locals.actor, res.locals.branch)) return forbidden(res);
+    const query = history.safeParse(req.query);
+    if (!query.success) return invalid(res);
+    const { invoiceNo = '', beforeId = 0 } = query.data;
+    res.json(await sql`SELECT jsonb_build_object('id',s.id,'invoiceNo',s."invoiceNo",'soldAt',s."soldAt",
+      'soldById',s."soldById",'registerId',s."registerId",'warehouseId',s."warehouseId",
+      'totalSyp',sum(l.quantity*l."unitPriceSyp"-l."discountSyp")::text) AS data
+      FROM "Sale" s JOIN "SaleLine" l ON l."saleId"=s.id
+      WHERE s."branchId"=${res.locals.branch} AND (${invoiceNo}::text='' OR s."invoiceNo"=${invoiceNo})
+        AND (${beforeId}=0 OR s.id<${beforeId})
+      GROUP BY s.id ORDER BY s.id DESC LIMIT 50`);
+  });
+
+  router.get('/:saleId', async (req, res) => {
+    const id = pathId.safeParse(req.params.saleId);
+    if (!id.success) return invalid(res);
+    const actor: Employee = res.locals.actor;
+    const all = canReadBranch(actor, res.locals.branch);
+    const [invoice] = await sql`SELECT invoice_details(id) AS data FROM "Sale"
+      WHERE id=${id.data} AND "branchId"=${res.locals.branch}
+        AND (${Number(all)}=1 OR "soldById"=${actor.id})`;
+    if (!invoice) return res.status(404).json({ error: 'SALE_NOT_FOUND' });
+    res.json(invoice);
+  });
+  return router;
+}

@@ -14,8 +14,8 @@ INSERT INTO "Stock" ("warehouseId","productId",available,"lowThreshold") VALUES 
 INSERT INTO "Register" ("branchId",name) VALUES (2,'North');
 INSERT INTO "Sale" ("invoiceNo","branchId","warehouseId","registerId","soldById","soldAt")
 VALUES ('ALP1',2,2,1,2,'2026-01-01T00:00:00Z');
-INSERT INTO "SaleLine" ("saleId","productId",quantity,"unitPriceSyp","unitCostSyp")
-VALUES (1,1,2,500,200);
+INSERT INTO "SaleLine" ("saleId","productId",sku,"productName",quantity,"unitPriceSyp","unitCostSyp")
+VALUES (1,1,'CAB-01','USB-C cable',2,500,200);
 INSERT INTO "StockMovement" ("eventKey","warehouseId","productId",kind,delta,condition,"actorId","saleLineId")
 VALUES ('opening:1',1,1,'OPENING',40,'SELLABLE',1,NULL),
        ('opening:2',2,1,'OPENING',4,'SELLABLE',1,NULL),

@@ -25,6 +25,8 @@ The Branch Operations Manager oversees all branch managers. Each branch manager 
 | Permission | Branch manager | Branch Operations Manager |
 | --- | --- | --- |
 | View cash registers | Assigned branch only | All branches |
+| Create registers and set opening balances | Assigned branch only | All branches |
+| Complete checkout and issue invoices | No | All branches |
 | View sales revenue | Assigned branch only | All branches |
 | View inventory | Assigned branch only | All branches |
 | View staff | Assigned branch only | All branches |
@@ -44,6 +46,8 @@ For example, the Damascus branch manager can view the Damascus cash register, in
 The server must omit restricted values from API responses, dashboards, reports, exports and audit log details for other roles. For example, a branch manager exporting a sales report can see revenue but cannot see the cost of goods sold or gross profit.
 
 **Discounts.** Only the Branch Operations Manager can set or grant discounts, including discounts for a single branch.
+
+**Cash sales.** Sales staff can complete checkout and reprint their own receipts at their assigned branch. The Branch Operations Manager can sell at any branch. Branch managers can review invoices and open registers at their assigned branch. Opening a register records the initial SYP balance and the responsible manager. Each permission comes from its own role, so a branch manager who also holds the sales staff role can sell locally.
 
 **Branch and employee management.** Only the Branch Operations Manager can change branches, employee accounts or role assignments. Branch managers have read-only access to staff records at their assigned branch. Archiving a branch or deactivating an employee preserves their transaction and audit history.
 

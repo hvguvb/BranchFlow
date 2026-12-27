@@ -205,6 +205,36 @@ The server takes the recorded quantity from stock. Supply `recorded` as an optio
 
 A duplicate opening, pending count, stale count, second decision or out-of-range result returns 409. If approval would make stock negative, the request stays pending for rejection and a fresh count.
 
+## Cash sales and invoices
+
+Use `/api/branches/:id/sales` with a bearer token. Sales staff and branch managers are limited to their assigned branch. Operations can use every route across branches.
+
+| Method | Relative path | Access and behavior |
+| --- | --- | --- |
+| POST | `/registers` | Managers create a register with `{"name":"Main","openingSyp":"10000.00"}`. Opening cash defaults to zero. Names are unique per branch. |
+| GET | `/registers` | Managers see opening and current SYP balances. |
+| GET | `/checkout` | Sales staff and Operations see register choices and available products by warehouse with selling prices. |
+| POST | `/` | Sales staff and Operations issue a completed cash invoice. Only Operations can grant a nonzero discount. |
+| GET | `/` | Managers see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
+| GET | `/:saleId` | Managers can read branch receipts. Sales staff can reprint receipts they issued. |
+
+### Try checkout in the demo
+
+Start a fresh demo and sign in as `ops@example.com`. Send this JSON to `POST /api/branches/2/sales` with the access token. The two cables cost 1,000 SYP before a single line discount of 50 SYP. The receipt total is 950 SYP and the Aleppo warehouse has zero cables left.
+
+```json
+{
+  "invoiceNo": "ALP-DEMO-002",
+  "warehouseId": 2,
+  "registerId": 1,
+  "lines": [{ "productId": 1, "quantity": 2, "discountSyp": "50.00" }]
+}
+```
+
+Use a unique invoice number across branches. It is trimmed and uppercased, with the same character rules as a SKU. Include 1–100 distinct products from a single warehouse. Each quantity must be a positive integer. Omit `discountSyp` for zero. Prices come from the catalog at checkout. The response includes the receipt ID, timestamp, line snapshots and exact SYP totals. The sales summary includes profit only for Operations.
+
+Expect HTTP 201 on creation. Retry the same request with the same seller and invoice number to recover the original receipt with HTTP 200, even after sellout. Changing the seller, branch, till, warehouse, product, quantity or discount returns HTTP 409 `INVOICE_CONFLICT`. Reordering lines is safe. An unavailable quantity returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the entire basket unposted. A discount above the line gross returns HTTP 400 `INVALID_DISCOUNT`.
+
 ## Test without a running application database
 
 With the backend dependencies installed, set `PG_BIN` to your local PostgreSQL server tools directory and run `npm run test:api`. Vitest and Supertest exercise the HTTP endpoints against an isolated database using PostgreSQL single-user mode. This checks the SQL and HTTP responses. It does not exercise the Prisma driver, network concurrency or a production deployment.

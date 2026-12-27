@@ -220,6 +220,8 @@ model SaleLine {
   id           Int            @id @default(autoincrement())
   saleId       Int
   productId    Int
+  sku          String
+  productName  String
   quantity     Int
   unitPriceSyp Decimal        @db.Decimal(18, 2)
   unitCostSyp  Decimal        @db.Decimal(18, 2)

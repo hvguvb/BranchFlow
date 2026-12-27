@@ -60,8 +60,8 @@ $q$, 'StockMovement_transferLineId_kind_key');
 INSERT INTO "Sale" ("invoiceNo","branchId","warehouseId","registerId","soldById")
 VALUES ('INV1',1,1,1,1), ('INV2',1,1,1,1);
 SELECT pg_temp.expect_failure($q$UPDATE "Sale" SET "registerId"=2$q$, 'Sale_registerId_branchId_fkey');
-INSERT INTO "SaleLine" ("saleId","productId",quantity,"unitPriceSyp","unitCostSyp","discountSyp","grantedById")
-VALUES (1,1,1,9000,5000,500,2), (2,2,1,1000,600,0,NULL);
+INSERT INTO "SaleLine" ("saleId","productId",sku,"productName",quantity,"unitPriceSyp","unitCostSyp","discountSyp","grantedById")
+VALUES (1,1,'A','A',1,9000,5000,500,2), (2,2,'B','B',1,1000,600,0,NULL);
 SELECT pg_temp.expect_failure($q$UPDATE "SaleLine" SET "grantedById"=NULL WHERE id=1$q$, 'discount_actor');
 
 -- Aleppo receives an item sold in Damascus.

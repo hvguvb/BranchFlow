@@ -30,7 +30,9 @@ erDiagram
     Register ||--o{ Refund : pays
 ```
 
-A sale is a completed invoice. Store unit prices and unit costs at checkout. The discount is a total for the line. Use decimal arithmetic for SYP. A later catalog price change must never affect historical sales. A return line references both its request and original invoice line using the same sale ID.
+A sale is a completed invoice. The [checkout migration](../prisma/migrations/202612280001_sales/migration.sql) stores SKU, product name, unit price, unit cost and total discount per line. Earlier invoices receive the product labels available when the migration runs. PostgreSQL computes SYP totals as decimals and returns strings. A return line references both its request and original invoice line using the same sale ID.
+
+Checkout locks the active seller, checks permissions, then serializes retries on the invoice number. It compares the branch, seller, warehouse, register and sorted lines with any existing sale before inspecting stock. Each new checkout locks products and balances in product ID order. The invoice, movements, available quantities and audit event commit together. Register balances derive from opening cash plus sales after discounts minus refunds issued at that register. Receipts and their audit records exclude costs and profit.
 
 ### Stock and inventory movements
 
