@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "api:demo": "npm --prefix backend run demo",
+    "preapi:start": "node --env-file-if-exists=.env scripts/local-postgres.mjs auto",
     "api:start": "npm --prefix backend run start",
     "api:bootstrap": "npm --prefix backend run bootstrap",
     "test:api": "npm --prefix backend test",
     "typecheck": "npm --prefix backend run typecheck:all",
+    "db:start": "node --env-file-if-exists=.env scripts/local-postgres.mjs start",
+    "db:stop": "node --env-file-if-exists=.env scripts/local-postgres.mjs stop",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
@@ -22,5 +25,13 @@
     "@prisma/client": "^7.0.0",
     "@prisma/adapter-pg": "^7.0.0",
     "pg": "^8.16.3"
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.1"
+    },
+    "prisma": {
+      "mysql2": "3.25.0"
+    }
   }
 }

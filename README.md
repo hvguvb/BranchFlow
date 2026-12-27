@@ -15,6 +15,14 @@ npm run api:demo
 
 The demo prints a temporary password for three sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. Try [signing in](docs/api.md#try-the-disposable-demo) and [approving a stock count](docs/api.md#try-a-count-in-the-demo). Stop it with Ctrl+C to discard the sample data.
 
+## Start a configured, persistent development database and API
+
+Once the [database](#create-a-local-development-database) and [first manager](docs/api.md#local-setup) are set up, run `npm run api:start` from the project root. Open [the persistent API](http://127.0.0.1:4000/) to check its status. Use the account created during setup. The demo accounts and sample inventory live in a separate database.
+
+For a dedicated local PostgreSQL cluster, setting `BRANCHFLOW_PGDATA` in the root `.env` to its absolute data directory lets this command start PostgreSQL automatically. Set `PG_BIN` to the matching PostgreSQL bin directory if needed. Use `npm run db:start` to run PostgreSQL alone before migrations or a pgAdmin session. To stop both, press Ctrl+C in the API terminal and run `npm run db:stop`. The database retains its data.
+
+Leave `BRANCHFLOW_PGDATA` unset for Docker, Windows services and shared servers. Manage those databases separately. Keep the PostgreSQL data directory outside the repository and cloud-synced folders.
+
 ## Run the database checks
 
 Both checks require Node.js and the PostgreSQL server tools. Each creates its own disposable cluster, applies the migrations and removes the cluster afterward. Neither uses Docker or `DATABASE_URL`. The [SQL scenarios](tests/constraints.sql) run without npm packages. The HTTP tests also require the backend dependencies installed above.
