@@ -1,16 +1,30 @@
 # BranchFlow
 
-BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The repository currently contains the [requirements](BranchFlow.md), [system design](docs/architecture.md), [Prisma model](prisma/schema.prisma), PostgreSQL migrations and database tests. The Express API and React client are planned.
+BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles employee sessions and manager reads. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
+
+## Try the backend locally
+
+With Node.js 22.19 and the PostgreSQL server tools installed, run the following in PowerShell. Skip the backend installation if the dependencies are already present.
+
+```powershell
+Push-Location backend
+npm install
+Pop-Location
+npm run api:demo
+```
+
+The demo prints a temporary password for two sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. See [the sign-in example](docs/api.md#try-the-disposable-demo) to compare the two roles. Stop it with Ctrl+C to discard the sample data.
 
 ## Run the database checks
 
-The checks require Node.js and the PostgreSQL server tools. They create a disposable cluster, apply all migrations, run [the SQL scenarios](tests/constraints.sql) and remove the cluster. They never connect to the database in `DATABASE_URL`. No npm packages or Docker daemon are needed for this command.
+Both checks require Node.js and the PostgreSQL server tools. Each creates its own disposable cluster, applies the migrations and removes the cluster afterward. Neither uses Docker or `DATABASE_URL`. The [SQL scenarios](tests/constraints.sql) run without npm packages. The HTTP tests also require the backend dependencies installed above.
 
 In PowerShell, set `PG_BIN` to your PostgreSQL installation if the tools are outside your PATH.
 
 ```powershell
 $env:PG_BIN = 'C:\Program Files\PostgreSQL\19\bin'
 npm run test:db
+npm run test:api
 ```
 
 The test covers a Damascus sale returned in Aleppo, the 3,500 SYP profit example, and rejected writes such as a second refund or an adjustment approved by its requester.
@@ -46,4 +60,4 @@ WHERE table_schema = 'public'
 ORDER BY table_type, table_name;
 ```
 
-The development database starts empty. Test fixtures live only in the disposable cluster. To stop the Docker service and retain its data, run `docker compose down`.
+The development database starts empty. Follow [the API setup](docs/api.md#local-setup) to create the first manager. Test fixtures live only in disposable clusters. To stop the Docker service and retain its data, run `docker compose down`.

@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "api:demo": "npm --prefix backend run demo",
+    "api:start": "npm --prefix backend run start",
+    "api:bootstrap": "npm --prefix backend run bootstrap",
+    "test:api": "npm --prefix backend test",
+    "typecheck": "npm --prefix backend run typecheck:all",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
