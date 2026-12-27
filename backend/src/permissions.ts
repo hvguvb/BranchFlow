@@ -1,5 +1,8 @@
-export type Role = 'OPERATIONS_MANAGER' | 'BRANCH_MANAGER' | 'WAREHOUSE_MANAGER'
-  | 'ACCOUNTANT' | 'SALES_STAFF' | 'EMPLOYEE';
+export const roles = [
+  'OPERATIONS_MANAGER', 'BRANCH_MANAGER', 'WAREHOUSE_MANAGER',
+  'ACCOUNTANT', 'SALES_STAFF', 'EMPLOYEE',
+] as const;
+export type Role = typeof roles[number];
 
 export type Employee = {
   id: number;

@@ -53,6 +53,7 @@ model Branch {
   id         Int             @id @default(autoincrement())
   code       String          @unique
   name       String
+  archivedAt DateTime?       @db.Timestamptz(3)
   employees  Employee[]      @relation("Employee_branch")
   warehouses Warehouse[]     @relation("Warehouse_branch")
   registers  Register[]      @relation("Register_branch")
@@ -84,6 +85,8 @@ model Employee {
   adjustmentsReviewed  Adjustment[]    @relation("Adjustment_reviewedBy")
   movements            StockMovement[] @relation("StockMovement_actor")
   events               AuditEvent[]    @relation("AuditEvent_actor")
+
+  @@index([branchId, active])
 }
 
 model EmployeeRole {

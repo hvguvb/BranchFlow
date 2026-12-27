@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { accessSeconds, accessTokens, credentials, digest, newRefreshToken, passwordMatches } from './identity.ts';
 import { canReadBranch, isOperations, type Employee } from './permissions.ts';
 import { repository, type Session, type Sql } from './repository.ts';
+import { managementRoutes } from './management.ts';
+import { pathId } from './validation.ts';
 
 const period = z.strictObject({
   from: z.iso.datetime({ offset: true }),
   to: z.iso.datetime({ offset: true }),
 }).refine(({ from, to }) => Date.parse(from) < Date.parse(to));
-const branchId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int().max(2147483647));
 const deny = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const unauthorized = (res: Response) => deny(res, 401, 'UNAUTHORIZED');
 const invalid = (res: Response) => deny(res, 400, 'INVALID_REQUEST');
@@ -94,22 +95,36 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     next();
   });
   api.get('/auth/me', (_req, res) => res.json(res.locals.actor));
-  api.get('/branches', async (_req, res) => {
+  api.use('/branches', managementRoutes(sql));
+  api.get('/branches', async (req, res) => {
     const actor: Employee = res.locals.actor;
     if (!canReadBranch(actor, actor.branchId)) return deny(res, 403, 'FORBIDDEN');
-    res.json(await store.branches(isOperations(actor) ? undefined : actor.branchId));
+    const { archived } = req.query;
+    if (archived !== undefined && archived !== 'true' && archived !== 'false') return invalid(res);
+    if (archived === 'true' && !isOperations(actor)) return deny(res, 403, 'FORBIDDEN');
+    res.json(await store.branches(isOperations(actor) ? undefined : actor.branchId, archived === 'true'));
   });
 
   api.use('/branches/:id', async (req, res, next) => {
-    const id = branchId.safeParse(req.params.id);
+    const id = pathId.safeParse(req.params.id);
     if (!id.success) return invalid(res);
     if (!canReadBranch(res.locals.actor, id.data)) return deny(res, 403, 'FORBIDDEN');
-    if (!(await store.branches(id.data)).length) return deny(res, 404, 'BRANCH_NOT_FOUND');
+    const [branch] = await store.branches(id.data);
+    if (!branch) return deny(res, 404, 'BRANCH_NOT_FOUND');
+    res.locals.branchRecord = branch;
     res.locals.branch = id.data;
     next();
   });
+  api.get('/branches/:id', (_req, res) => res.json(res.locals.branchRecord));
   api.get('/branches/:id/staff', async (_req, res) => {
     res.json(await store.staff(res.locals.branch));
+  });
+  api.get('/branches/:id/staff/:employeeId', async (req, res) => {
+    const employeeId = pathId.safeParse(req.params.employeeId);
+    if (!employeeId.success) return invalid(res);
+    const [employee] = await store.staff(res.locals.branch, employeeId.data);
+    if (!employee) return deny(res, 404, 'EMPLOYEE_NOT_FOUND');
+    res.json(employee);
   });
   api.get('/branches/:id/inventory', async (_req, res) => {
     res.json(await store.inventory(res.locals.branch, isOperations(res.locals.actor)));

@@ -60,7 +60,7 @@ Each warehouse has one stock row per stocked product. Available and damaged quan
 
 PostgreSQL checks branch ownership of registers and warehouses on transactions, invoice consistency on returns, nonnegative balances in Stock, discount bounds, independent adjustment review and one refund per request. Unique movement keys prevent a second posting for the same source line and step. See [the initial migration](../prisma/migrations/202612270001_initial/migration.sql).
 
-The [employee and manager API](api.md) implements sign-in, session rotation, branch checks and financial visibility on the current read endpoints. The following rules also apply as transaction, audit and export endpoints are added.
+The [employee and manager API](api.md) implements sign-in, session rotation, branch checks, branch and staff management, and financial visibility on the current read endpoints. The [management migration](../prisma/migrations/202612270003_management/migration.sql) rechecks the operations role under lock, records changes with their audit events, and revokes sessions when account access changes. Branch archiving and employee deactivation preserve existing foreign keys. The following rules also apply as transaction, audit and export endpoints are added.
 
 - Resolve roles and home branch from the active employee. Require an explicit action permission as well as a branch match. Only the operations manager has global branch scope. Unspecified actions remain denied.
 - Limit invoice lookup for a cross-branch return to the exact reference and necessary fields. Use separate branch-scoped audit entries for the selling and receiving branches, linked by the return ID. Exclude costs from general audit details.

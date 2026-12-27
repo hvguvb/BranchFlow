@@ -61,13 +61,57 @@ All authentication POST requests require the header `X-BranchFlow: 1`. Keep the 
 | POST | /api/auth/logout | Revoke the cookie's session and clear the cookie. Returns 204. |
 | GET | /api/auth/me | Current employee, branch ID and roles |
 | GET | /api/branches | Manager's own branch or all branches for operations |
+| GET | /api/branches/:id | Active branch by ID |
 | GET | /api/branches/:id/staff | Branch staff and roles |
+| GET | /api/branches/:id/staff/:employeeId | Employee in the selected branch, including inactive accounts |
 | GET | /api/branches/:id/inventory | Warehouse quantities, damage, low-stock status and prices. Only operations sees costSyp. |
 | GET | /api/branches/:id/sales-summary | Net sales and, for operations only, profitSyp |
 
 Sales summaries require two ISO timestamps, for example `?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z`. The start is inclusive and the end exclusive. Money fields are decimal strings in SYP.
 
 A token lasts 15 minutes. The session expires seven days after login. Refreshing preserves that deadline. Every protected read checks the session, account status and roles again. Sign-in is limited to 10 attempts per IP per minute per process. Use a shared limiter before scaling to multiple processes.
+
+## Branch and employee management
+
+Only the Branch Operations Manager may change records. Branch managers have read-only access to their own branch and staff. All routes require a bearer token. Send JSON for POST and PATCH. Unknown fields and empty updates are rejected.
+
+| Method | Route | Operation |
+| --- | --- | --- |
+| POST | /api/branches | Create with `code` and `name` |
+| PATCH | /api/branches/:id | Change code or name. Include `"archived": false` to restore an archived branch. |
+| DELETE | /api/branches/:id | Archive a branch, retaining its code and history |
+| GET | /api/branches?archived=true | List archived branches for operations |
+| POST | /api/branches/:id/staff | Create with `name`, `email`, `password` and `roles` |
+| PATCH | /api/branches/:id/staff/:employeeId | Update any creation fields, set `active` or move to a new `branchId` |
+| DELETE | /api/branches/:id/staff/:employeeId | Deactivate the employee and revoke sessions |
+
+Branch codes are unique, normalized to uppercase and contain 2–20 letters A–Z, digits, underscores or hyphens. Names accept 1–120 characters, including Arabic. Email addresses are lowercased. Passwords must contain 12–256 characters.
+
+The `roles` array replaces the full assignment. Supply at least one distinct value from `OPERATIONS_MANAGER`, `BRANCH_MANAGER`, `WAREHOUSE_MANAGER`, `ACCOUNTANT`, `SALES_STAFF` and `EMPLOYEE`. Operations managers cannot change their own roles, active status or branch. Changing a password, email, branch, roles or account status revokes existing sessions. Set `active` to true to reactivate an account.
+
+Creation returns 201, edits return 200 and successful deletion returns 204. Invalid input returns 400. Permission failures return 403. If an employee does not belong to the specified branch the server returns 404. Duplicate codes and emails return 409. Archiving returns 409 while active staff, stock, pending adjustments, open return requests or transfers in transit remain. The database records changes and audit entries in one transaction. A move records both the departure and the arrival.
+
+### Try creating a branch and an employee
+
+Run this in PowerShell 7 with the local demo running. It uses the temporary database. Restarting the demo resets it.
+
+```powershell
+$base = 'http://127.0.0.1:4001/api'
+$auth = @{ 'X-BranchFlow' = '1' }
+$credentials = @{ email = 'ops@example.com'; password = Read-Host 'Demo password' -MaskInput }
+$login = Invoke-RestMethod "$base/auth/login" -Method Post -Headers $auth -Body ($credentials | ConvertTo-Json) -ContentType 'application/json' -SessionVariable session
+$request = @{ Headers = @{ Authorization = "Bearer $($login.accessToken)" }; ContentType = 'application/json' }
+try {
+  $branch = Invoke-RestMethod "$base/branches" @request -Method Post -Body '{"code":"HOM","name":"Homs"}'
+  $staffUrl = "$base/branches/$($branch.id)/staff"
+  $employee = @{ name = 'Demo Employee'; email = 'staff@example.com'; roles = @('SALES_STAFF'); password = Read-Host 'New employee password' -MaskInput }
+  $created = Invoke-RestMethod $staffUrl @request -Method Post -Body ($employee | ConvertTo-Json)
+  Invoke-RestMethod "$staffUrl/$($created.id)" @request
+} finally {
+  Invoke-RestMethod "$base/auth/logout" -Method Post -Headers $auth -WebSession $session
+  Remove-Variable credentials, employee, login, request, session -ErrorAction SilentlyContinue
+}
+```
 
 ## Test without a running application database
 

@@ -17,10 +17,11 @@ export function repository(sql: Sql) {
     },
 
     async startSession(user: Login, tokenHash: string) {
+      // Serialize login with account changes so a reset cannot miss a new session.
       const [row] = await sql<Session>`
         INSERT INTO "Session" ("employeeId", "tokenHash", "expiresAt")
         SELECT id, ${tokenHash}, now() + interval '7 days' FROM "Employee"
-        WHERE active AND id = ${user.id} AND "passwordHash" = ${user.passwordHash}
+        WHERE active AND id = ${user.id} AND "passwordHash" = ${user.passwordHash} FOR SHARE
         RETURNING jsonb_build_object('id', id, 'employeeId', "employeeId", 'expiresAt', "expiresAt") AS data`;
       return row;
     },
@@ -52,18 +53,21 @@ export function repository(sql: Sql) {
       return row;
     },
 
-    branches(assignedId?: number) {
+    branches(assignedId?: number, archived = false) {
       return assignedId === undefined
-        ? sql<Branch>`SELECT to_jsonb(b) AS data FROM (SELECT id, code, name FROM "Branch" ORDER BY id) b`
-        : sql<Branch>`SELECT to_jsonb(b) AS data FROM (SELECT id, code, name FROM "Branch" WHERE id = ${assignedId}) b`;
+        ? sql<Branch>`SELECT to_jsonb(b) AS data FROM (SELECT id, code, name FROM "Branch"
+            WHERE ("archivedAt" IS NOT NULL) = (${Number(archived)} = 1) ORDER BY id) b`
+        : sql<Branch>`SELECT to_jsonb(b) AS data FROM (SELECT id, code, name FROM "Branch"
+            WHERE id = ${assignedId} AND "archivedAt" IS NULL) b`;
     },
 
-    staff(branch: number) {
+    staff(branch: number, employeeId?: number) {
       return sql`SELECT jsonb_build_object('id', e.id, 'name', e.name, 'email', e.email,
         'active', e.active, 'roles', ARRAY(
           SELECT role FROM "EmployeeRole" WHERE "employeeId" = e.id ORDER BY role
         )) AS data
-        FROM "Employee" e WHERE e."branchId" = ${branch} ORDER BY e.id`;
+        FROM "Employee" e WHERE e."branchId" = ${branch}
+          AND (${employeeId ?? 0} = 0 OR e.id = ${employeeId ?? 0}) ORDER BY e.id`;
     },
 
     inventory(branch: number, financials: boolean) {

@@ -28,6 +28,8 @@ The Branch Operations Manager oversees all branch managers. Each branch manager 
 | View sales revenue | Assigned branch only | All branches |
 | View inventory | Assigned branch only | All branches |
 | View staff | Assigned branch only | All branches |
+| Create, edit, archive or restore branches | No | Yes |
+| Manage employee accounts, branch assignments and roles | No | Yes |
 | View profit, purchasing costs and margins | No | All branches |
 | Set or grant discounts | No | Yes |
 
@@ -42,6 +44,8 @@ For example, the Damascus branch manager can view the Damascus cash register, in
 The server must omit restricted values from API responses, dashboards, reports, exports and audit log details for other roles. For example, a branch manager exporting a sales report can see revenue but cannot see the cost of goods sold or gross profit.
 
 **Discounts.** Only the Branch Operations Manager can set or grant discounts, including discounts for a single branch.
+
+**Branch and employee management.** Only the Branch Operations Manager can change branches, employee accounts or role assignments. Branch managers have read-only access to staff records at their assigned branch. Archiving a branch or deactivating an employee preserves their transaction and audit history.
 
 **Returns and refunds.** Employees can view the return details needed for their assigned step at their own branch. Only the branch manager can authorize a refund. Only the accountant can issue it after approval.
 

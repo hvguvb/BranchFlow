@@ -1,12 +1,12 @@
-import { z } from 'zod';
 import { credentials, hashPassword } from './identity.ts';
+import { branchCode, displayName, newPassword } from './validation.ts';
 import type { Sql } from './repository.ts';
 
 const initialAccount = credentials.extend({
-  password: z.string().min(12).max(256),
-  name: z.string().trim().min(1).max(120),
-  branchName: z.string().trim().min(1).max(120),
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{2,20}$/),
+  password: newPassword,
+  name: displayName,
+  branchName: displayName,
+  code: branchCode,
 });
 
 // The caller runs this command inside a transaction holding an Employee table lock.
