@@ -2,10 +2,9 @@ import express, { type Response } from 'express';
 import { z } from 'zod';
 import { canReadBranch, canSell, isOperations, type Employee } from './permissions.ts';
 import { repository, type Sql } from './repository.ts';
-import { amount, displayName, id, pathId } from './validation.ts';
+import { amount, displayName, id, pathId, reference } from './validation.ts';
 
 const register = z.strictObject({ name: displayName, openingSyp: amount.default('0') });
-const reference = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/);
 const line = z.strictObject({ productId: id, quantity: id, discountSyp: amount.default('0') });
 const checkout = z.strictObject({
   invoiceNo: reference, warehouseId: id, registerId: id,

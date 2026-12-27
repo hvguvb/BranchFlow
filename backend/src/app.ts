@@ -11,6 +11,7 @@ import { inventoryRoutes } from './inventory.ts';
 import { productRoutes } from './products.ts';
 import { stockRoutes } from './stock.ts';
 import { salesRoutes } from './sales.ts';
+import { returnRoutes } from './returns.ts';
 import { pathId } from './validation.ts';
 
 const period = z.strictObject({
@@ -105,6 +106,7 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
   // Stock counts have their own two-level approval policy, independent of staff management.
   api.use('/branches/:branchId/inventory', stockRoutes(sql));
   api.use('/branches/:branchId/sales', salesRoutes(sql));
+  api.use('/branches/:branchId/returns', returnRoutes(sql));
   api.use('/branches', managementRoutes(sql));
   api.get('/branches', async (req, res) => {
     const actor: Employee = res.locals.actor;

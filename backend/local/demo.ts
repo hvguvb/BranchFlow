@@ -16,6 +16,7 @@ await bootstrap(db.sql, {
   email: 'ops@example.com', name: 'Operations', code: 'DAM', branchName: 'Damascus', password,
 });
 db.execute(readFileSync(new URL('./sample.sql', import.meta.url), 'utf8'));
+db.execute(readFileSync(new URL('./returns.sql', import.meta.url), 'utf8'));
 
 const app = createApp(db.sql, { secret: randomBytes(32).toString('hex'), secureCookies: false });
 const server = app.listen(port, '127.0.0.1', () => {
@@ -25,6 +26,8 @@ const server = app.listen(port, '127.0.0.1', () => {
   console.log('Operations manager: ops@example.com');
   console.log('Aleppo manager: manager@example.com');
   console.log('Aleppo warehouse manager: warehouse@example.com');
+  console.log('Aleppo sales: sales@example.com');
+  console.log('Aleppo accountant: accountant@example.com');
   console.log('Temporary demo password:', password);
   console.log('Stop with Ctrl+C. All demo data will be discarded.');
 });

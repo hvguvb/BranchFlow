@@ -13,7 +13,7 @@ Pop-Location
 npm run api:demo
 ```
 
-The demo prints a temporary password for three sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. Try [signing in](docs/api.md#try-the-disposable-demo) and [approving a stock count](docs/api.md#try-a-count-in-the-demo). Stop it with Ctrl+C to discard the sample data.
+The demo prints a temporary password for five sample accounts. Open [the local API](http://127.0.0.1:4001/) to see the service name and status. The demo uses an isolated PostgreSQL database. Try [signing in](docs/api.md#try-the-disposable-demo), [approving a stock count](docs/api.md#try-a-count-in-the-demo) or [recording a partial return and refund](docs/api.md#try-a-partial-return-in-the-demo). Stop it with Ctrl+C to discard the sample data.
 
 ## Start a configured, persistent development database and API
 

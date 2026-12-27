@@ -89,6 +89,12 @@ Stock counts lock the balance before reading the recorded quantity and checking 
 
 Use the invoice number, transfer reference, return reference or payment reference to identify retries. On a repeated request, verify the original payload and authorization before returning the existing result. A conflicting payload must fail.
 
+### Return reservations and settlement
+
+The [returns migration](../prisma/migrations/202612280002_returns/migration.sql) locks the original sale lines in ID order for requests, inspections and rejections. `ReturnCapacity` subtracts both active reservations and completed returns across all branches. Each new reservation receives its proportional share of the remaining amount after discounts, rounded to the nearest hundredth of a Syrian pound with ties rounded up. A partial inspection prorates the reservation, releasing the unused quantity and money. Returning the last unit consumes the exact remainder.
+
+The accountant records an already authorized cash payment. The API does not send money through an external provider. The database locks the request, enforces unique payment references and posts inventory in product order. The receiving warehouse gets a stock row if necessary. Only positive received quantities create movements. A posting failure rolls back payment, movements and stock. Both branches receive a linked audit entry for each step, or one entry for a same-branch return. Costs, profit and payment references stay out of those entries.
+
 ## Reporting example
 
 For the initial cash-register model, a sale credits its own register and a refund debits the receiving register. The selling branch owns both revenue and cost reversals. The [ProfitEvent view](../prisma/migrations/202612270002_profit/migration.sql) uses sale time for sales and payment time for completed refunds. Pending and rejected requests contribute nothing. A return in a later period affects that period.

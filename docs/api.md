@@ -235,6 +235,40 @@ Use a unique invoice number across branches. It is trimmed and uppercased, with 
 
 Expect HTTP 201 on creation. Retry the same request with the same seller and invoice number to recover the original receipt with HTTP 200, even after sellout. Changing the seller, branch, till, warehouse, product, quantity or discount returns HTTP 409 `INVOICE_CONFLICT`. Reordering lines is safe. An unavailable quantity returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the entire basket unposted. A discount above the line gross returns HTTP 400 `INVALID_DISCOUNT`.
 
+## Returns and refunds
+
+Use `/api/branches/:id/returns` at the **receiving branch** with the bearer token for the current step. Each action requires its local role. Operations access alone grants no return actions. The invoice can come from any selling branch.
+
+| Role | Method and relative path | Purpose |
+| --- | --- | --- |
+| Sales staff | GET `/lookup?invoiceNo=ALP1` | Look up one exact invoice. Each line shows its ID, original SKU and name, remaining quantity and refundable SYP for that quantity. |
+| Sales staff | GET `/warehouses` | Select an active local warehouse by ID and name. |
+| Sales staff | POST `/` | Reserve 1–100 distinct lines from one invoice with a unique return reference. |
+| Warehouse manager | GET `/?status=REQUESTED` | Find requests awaiting inspection. This list omits financial details. |
+| Warehouse manager | PATCH `/:returnId/inspection` | Report every requested line once with its received quantity and condition. |
+| Branch manager | GET `/?status=INSPECTED` | Review the inspection and server-calculated refund. |
+| Branch manager | PATCH `/:returnId/review` | Submit `APPROVED` or `REJECTED`. Only rejection is available when nothing arrived. |
+| Accountant | GET `/?status=APPROVED` | Find approved refunds and the exact amounts to pay. |
+| Accountant | GET `/registers` | Select a local register by ID and name. |
+| Accountant | POST `/:returnId/refund` | Record one cash payment against the selected register with a unique payment reference. |
+
+Queues return up to 50 pending records in ascending ID order. Continue with `afterId`. For each invoice line, `received` can range from zero to the requested quantity. Use `SELLABLE` or `DAMAGED`. If identical units have different conditions, use separate return requests for each condition. Unreceived units become eligible for another request immediately. Rejection releases all remaining reservations.
+
+Return and payment references follow the invoice number format. The first creation and payment return HTTP 201. An identical retry by the same employee returns HTTP 200 with `replay: true`. Retry the original reference and payload if the response is lost. A conflicting reference, over-return, incompatible decision or payment before approval returns HTTP 409. Inspection and review each return HTTP 200. An archived product needs to be restored before starting a return.
+
+### Try a partial return in the demo
+
+Start a fresh `npm run api:demo` and use the temporary password printed in the terminal. The sample invoice `ALP1` has two USB-C cables at 500 SYP each. Use the ID from the first response in the following paths. Sign in separately for each step.
+
+| Sign in as | Method and path | JSON body |
+| --- | --- | --- |
+| `sales@example.com` | POST `/api/branches/2/returns` | `{"reference":"R-01","invoiceNo":"ALP1","warehouseId":2,"lines":[{"saleLineId":1,"quantity":2}]}` |
+| `warehouse@example.com` | PATCH `/api/branches/2/returns/:returnId/inspection` | `{"lines":[{"saleLineId":1,"received":1,"condition":"DAMAGED"}]}` |
+| `manager@example.com` | PATCH `/api/branches/2/returns/:returnId/review` | `{"decision":"APPROVED"}` |
+| `accountant@example.com` | POST `/api/branches/2/returns/:returnId/refund` | `{"registerId":1,"paymentRef":"CASH-01"}` |
+
+The recorded refund is 500 SYP. The North register drops from 1,000 to 500 SYP. Aleppo still has two sellable cables and now has one damaged cable. Repeat the last request to verify that the same refund ID comes back and those balances remain unchanged.
+
 ## Test without a running application database
 
 With the backend dependencies installed, set `PG_BIN` to your local PostgreSQL server tools directory and run `npm run test:api`. Vitest and Supertest exercise the HTTP endpoints against an isolated database using PostgreSQL single-user mode. This checks the SQL and HTTP responses. It does not exercise the Prisma driver, network concurrency or a production deployment.

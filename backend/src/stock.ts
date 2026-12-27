@@ -62,7 +62,8 @@ export function stockRoutes(sql: Sql) {
     const { warehouseId = 0, productId = 0 } = query.data;
     res.json(await sql`SELECT jsonb_build_object('id',m.id, 'warehouseId',w.id, 'productId',m."productId",
         'kind',m.kind, 'delta',m.delta, 'condition',m.condition, 'occurredAt',m."occurredAt",
-        'actorId',m."actorId", 'adjustmentId',m."adjustmentId", 'saleLineId',m."saleLineId") AS data
+        'actorId',m."actorId", 'adjustmentId',m."adjustmentId", 'saleLineId',m."saleLineId",
+        'returnLineId',m."returnLineId") AS data
       FROM "StockMovement" m JOIN "Warehouse" w ON w.id=m."warehouseId"
       WHERE w."branchId"=${res.locals.branch} AND (${warehouseId}=0 OR w.id=${warehouseId})
         AND (${productId}=0 OR m."productId"=${productId})
