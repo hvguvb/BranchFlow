@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, Building2, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, ReceiptText, Store, Users } from 'lucide-react'
+import { Boxes, Building2, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Package, ReceiptText, Store, Users, Warehouse } from 'lucide-react'
 import { signOut, type Employee } from './api'
 import { Brand, Loading, Preferences } from './components/common'
 import { Data, Table, type Row } from './components/data'
@@ -9,12 +9,14 @@ import './workspace.css'
 
 const Reporting = lazy(() => import('./Reporting'))
 const Management = lazy(() => import('./Management'))
+const InventorySetup = lazy(() => import('./InventorySetup'))
 const feeds = {
   inventory: { url: 'inventory', fields: ['sku','name','warehouse','available','damaged'] },
   catalog: { url: 'sales/checkout', fields: ['sku','name','warehouse','priceSyp'] },
   refunds: { url: 'returns?status=APPROVED', fields: ['reference','invoiceNo','refundSyp'] },
 }
-const icons = { overview: LayoutDashboard, reports: ChartColumn, branches: Building2, staff: Users, inventory: Boxes, catalog: Store, refunds: ReceiptText, profile: CircleUserRound }
+const icons = { overview: LayoutDashboard, reports: ChartColumn, branches: Building2, staff: Users,
+  productCatalog: Package, warehouses: Warehouse, inventory: Boxes, catalog: Store, refunds: ReceiptText, profile: CircleUserRound }
 type Page = keyof typeof icons
 
 function Feed({ page, branch }: { page: keyof typeof feeds; branch: number }) {
@@ -38,17 +40,26 @@ function Feed({ page, branch }: { page: keyof typeof feeds; branch: number }) {
 }
 
 export default function Workspace({ user, onUser }: { user: Employee; onUser: (employee: Employee) => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const ops = user.roles.includes('OPERATIONS_MANAGER')
   const pages: Page[] = []
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('overview', 'reports')
   if (ops) pages.push('branches')
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('staff')
+  if (ops) pages.push('productCatalog')
+  if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('warehouses')
   if (user.roles.includes('WAREHOUSE_MANAGER')) pages.push('inventory')
   if (user.roles.includes('SALES_STAFF')) pages.push('catalog')
   if (user.roles.includes('ACCOUNTANT')) pages.push('refunds')
   pages.push('profile')
   const [page, setPage] = useState(pages[0])
+  const navigation = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navigation.current
+    if (nav && nav.scrollWidth > nav.clientWidth) {
+      nav.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+  }, [page, i18n.language])
   const [branchId, setBranchId] = useState(user.branchId)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -61,7 +72,7 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
   return <div className="workspace">
     <header><Brand/><Preferences/></header>
     <aside>
-      <nav>{pages.map(item => {
+      <nav ref={navigation}>{pages.map(item => {
         const Icon = icons[item]
         return <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => setPage(item)}>
           <Icon size={19}/>{t(item)}
@@ -86,6 +97,9 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
         : page === 'branches' || page === 'staff'
         ? <Suspense fallback={<Loading/>}><Management key={page} page={page} user={user} onUser={onUser}
           branchId={branchId} showTeam={id => { setBranchId(id); setPage('staff') }}/></Suspense>
+        : page === 'productCatalog' || page === 'warehouses'
+        ? <Suspense fallback={<Loading/>}><InventorySetup key={page} page={page} ops={ops}
+          branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : <Feed key={page} page={page} branch={user.branchId}/>}
     </main>
   </div>

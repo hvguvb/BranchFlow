@@ -33,6 +33,14 @@ Run `npm run web:build` to check TypeScript and build the client. In production 
 
 For browser tests install Chromium once with `npx playwright install chromium --only-shell` inside `frontend`. Then run `npm run test:web` from the root. The suite starts its own disposable API and client on ports 4189 and 5187 and requires the backend dependencies and PostgreSQL tools.
 
+### Product catalog and warehouses
+
+Sign in as Operations and open **Product catalog**. Start in **Categories** if this is a new installation. **Suppliers** accepts an optional phone number. In **Products**, set a unique SKU, category, sale price and purchase cost in SYP. A product can have up to 100 suppliers. Prices accept Arabic and Western digits and up to two decimal places. Search by name or SKU and filter by category or supplier.
+
+Open **Warehouses** and select a branch to manage its warehouses. Branch managers see only active warehouses at their own branch and cannot access the product catalog or purchasing costs. Creating a warehouse or product does not change stock levels.
+
+Use **Archived** to restore records. Active products must be reassigned before their category can be archived, and suppliers must be unlinked from active products before archiving. Restoring a product lets you replace an archived category and review its active supplier links. Stock and pending operations can block product and warehouse archiving.
+
 ## Dashboard and reports
 
 The [dashboard API](docs/api.md#dashboard-and-reports) compares sales across branches, ranks products by net units sold and shows current register balances and low-stock alerts. Each of its five report types supports English and Arabic CSV and PDF downloads. Run `npm --prefix backend install` to install the local PDF renderer. For Arabic PDFs the host needs an Arabic-capable font such as Arial on Windows or DejaVu Sans on Linux.

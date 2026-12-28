@@ -1,27 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, Building2, CheckCircle2, LockKeyhole, Pencil, Plus, Search, UserCheck, UserMinus, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, Building2, LockKeyhole, Pencil, Plus, UserCheck, UserMinus, Users } from 'lucide-react'
 import { roles, type Employee } from './api'
 import { Data } from './components/data'
 import { Button } from './components/ui/button'
 import { BranchDialog, StaffDialog, type Branch, type BranchAction, type Member, type StaffAction } from './components/management-dialog'
-import './management.css'
+import { Saved, SearchBox } from './components/directory'
 
 type Props = {
   user: Employee; onUser: (employee: Employee) => void; branchId: number
   showTeam: (id: number) => void; page: 'branches' | 'staff'
-}
-
-function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (q: string) => void }) {
-  return <label className="directory-search">
-    <Search size={18}/><input aria-label={label} type="search" placeholder={label} value={value}
-      onChange={event => onChange(event.target.value)}/>
-  </label>
-}
-
-function Saved() {
-  const { t } = useTranslation()
-  return <p role="status" className="saved"><CheckCircle2 size={17}/>{t('saved')}</p>
 }
 
 function Branches({ showTeam }: Pick<Props, 'showTeam'>) {

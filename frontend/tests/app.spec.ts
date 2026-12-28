@@ -1,43 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
-import { spawn, type ChildProcess } from 'node:child_process'
-import { once } from 'node:events'
-import { resolve } from 'node:path'
+import { test, expect } from '@playwright/test'
+import { useDemo } from './demo'
 
-let api: ChildProcess
-let password: string
-
-test.beforeAll(async () => {
-  api = spawn(process.execPath, ['--import', 'tsx', 'local/demo.ts'], {
-    cwd: resolve('../backend'), env: { ...process.env, DEMO_PORT: '4189' },
-    stdio: ['pipe','pipe','inherit'], windowsHide: true,
-  })
-  password = await new Promise<string>((accept, reject) => {
-    let log = ''
-    api.stdout!.on('data', chunk => {
-      log += chunk
-      const match = log.match(/Temporary demo password: (\S+)\s/)
-      if (match) accept(match[1])
-    })
-    api.once('error', reject)
-    api.once('exit', () => reject(new Error('Demo API stopped')))
-  })
-})
-
-test.afterAll(async () => {
-  if (api && api.exitCode === null && api.signalCode === null) {
-    const closed = once(api, 'close')
-    api.stdin!.end('stop\n')
-    await closed
-  }
-})
-
-async function login(page: Page, account: string) {
-  await page.goto('/')
-  await page.locator('#email').fill(account + '@example.com')
-  await page.locator('#password').fill(password)
-  await page.locator('button[type=submit]').click()
-  await expect(page.locator('nav')).toBeVisible()
-}
+const demo = useDemo()
+const { login } = demo
 
 test('sign-in, failed credentials, help, RTL, theme and mobile layout', async ({ page }, info) => {
   await page.goto('/')
@@ -184,11 +149,11 @@ test('operations manages staff access and only sends modified fields', async ({ 
   await expect(dialog.locator('button[type=submit]')).toBeInViewport({ ratio: 1 })
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await page.setViewportSize({ width: 1366, height: 850 })
-  await dialog.getByLabel('New password').fill(password)
-  await dialog.getByLabel('Confirm password').fill(password + 'x')
+  await dialog.getByLabel('New password').fill(demo.password)
+  await dialog.getByLabel('Confirm password').fill(demo.password + 'x')
   await submit()
   await expect(dialog.getByRole('alert')).toContainText('do not match')
-  await dialog.getByLabel('Confirm password').fill(password)
+  await dialog.getByLabel('Confirm password').fill(demo.password)
   await submit()
   await expect(dialog.getByRole('alert')).toContainText('already in use')
   await dialog.getByLabel('Email address').fill('new@example.com')
@@ -206,8 +171,8 @@ test('operations manages staff access and only sends modified fields', async ({ 
   await dialog.getByLabel('Sales Staff').uncheck()
   await dialog.getByLabel('Accountant').check()
   await dialog.getByLabel('Reset password').check()
-  await dialog.getByLabel('New password').fill(password + '2')
-  await dialog.getByLabel('Confirm password').fill(password + '2')
+  await dialog.getByLabel('New password').fill(demo.password + '2')
+  await dialog.getByLabel('Confirm password').fill(demo.password + '2')
   await submit()
   await expect(hire).toContainText('Accountant')
   await expect(hire).not.toContainText('Sales Staff')

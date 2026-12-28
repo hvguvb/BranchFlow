@@ -1,58 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import * as Dialog from '@radix-ui/react-dialog'
-import { X } from 'lucide-react'
 import { ApiError, expire, request, roles, type Employee, type Role } from '../api'
-import { Button } from './ui/button'
+import { Editor } from './editor'
 
 export type Branch = { id: number; name: string; code: string }
 export type Member = Omit<Employee, 'branchId'> & { active: boolean }
 export type BranchAction = { kind: 'addBranch' } | { kind: 'editBranch' | 'archive' | 'restoreBranch'; branch: Branch }
 export type StaffAction = { kind: 'addStaff' } | { kind: 'editStaff' | 'deactivate' | 'reactivate'; member: Member }
 type DialogProps = { close: () => void; done: (destination?: number) => void }
-
-function Editor({ title, submit, close, save, children, danger }: {
-  title: string; submit: string; close: () => void; save: (form: FormData) => Promise<void>
-  children: ReactNode; danger?: boolean
-}) {
-  const { t, i18n } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function handle(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const form = new FormData(event.currentTarget)
-    setBusy(true)
-    setError('')
-    try {
-      await save(form)
-    } catch (e) {
-      const code = e instanceof ApiError ? e.code : undefined
-      setError(code && i18n.exists(code) ? code : 'saveError')
-    } finally { setBusy(false) }
-  }
-  return <Dialog.Root open onOpenChange={open => { if (!open && !busy) close() }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-10 bg-black/45"/>
-      <Dialog.Content className="panel modal editor z-20" aria-describedby={undefined}>
-        <div className="flex items-center justify-between gap-4 mb-5">
-          <Dialog.Title className="text-xl font-bold">{t(title)}</Dialog.Title>
-          <Dialog.Close asChild><Button disabled={busy} variant="icon" aria-label={t('close')}><X size={20}/></Button></Dialog.Close>
-        </div>
-        <form onSubmit={handle}>
-          <div className="editor-fields">
-            <fieldset className="grid gap-4 min-w-0" disabled={busy}>{children}</fieldset>
-          </div>
-          {error && <p className="error mt-4" role="alert">{t(error)}</p>}
-          <div className="flex flex-wrap justify-end gap-3 pt-4">
-            <Button disabled={busy} variant="outline" onClick={close}>{t('cancel')}</Button>
-            <Button type="submit" className={danger ? 'destructive' : ''} disabled={busy}>{t(busy ? 'saving' : submit)}</Button>
-          </div>
-        </form>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
-}
 
 const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
 
