@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 const action = process.argv[2];
 const data = process.env.BRANCHFLOW_PGDATA;
@@ -31,7 +31,9 @@ if (action === 'stop') {
   console.log('Local PostgreSQL stopped. Data is retained.');
 } else if (status === 3) {
   // Detached PostgreSQL must not hold the terminal's output pipes open on Windows.
-  const log = join(data, 'branchflow.log');
+  // Windows recovery scans the data directory and cannot reopen a log held
+  // by pg_ctl. Keep the active log beside the cluster in the private parent.
+  const log = join(dirname(resolve(data)), 'branchflow.log');
   if (control(['-w', '-l', log, 'start'], true) !== 0) {
     console.error('Could not start PostgreSQL. Check', log);
     process.exit(1);

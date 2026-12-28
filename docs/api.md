@@ -309,6 +309,35 @@ Start a fresh `npm run api:demo` and use the temporary password printed in the t
 
 The recorded refund is 500 SYP. The North register drops from 1,000 to 500 SYP. Aleppo still has two sellable cables and now has one damaged cable. Repeat the last request to verify that the same refund ID comes back and those balances remain unchanged.
 
+## Dashboard and reports
+
+Use a manager's bearer token. The Branch Operations Manager defaults to all branches and can select a single `branchId`. A branch manager defaults to their own branch and receives HTTP 403 for any other branch. Only Operations receives net cost and gross profit, including in empty reports and exported headers.
+
+GET `/api/dashboard?month=2026-01&lang=ar` returns five sections from one database snapshot. Each section includes localized column labels, data rows, totals and effective filters. GET `/api/reports/:report` returns a single full report. Choose `format=json` (default), `csv` or `pdf` on the individual report route. Set `lang=en` (default) or `ar` for either route.
+
+| Report | Contents | Individual report search with `q` |
+| --- | --- | --- |
+| `sales` | Sales and paid returns by active day or month. Use `groupBy=day` or `groupBy=month` here or on the dashboard. | Product name or SKU |
+| `branches` | Branches ranked by net sales, including active branches with no activity | Branch code or name |
+| `products` | Products ranked by net units sold, then net sales. Dashboard rows show the first ten with positive net units. Totals and the full report cover all matching activity. | Product name or SKU |
+| `low-stock` | Current sellable quantities at or below their thresholds, by warehouse | Branch, warehouse, SKU or product |
+| `registers` | Opening cash and current balance at each register | Branch or register |
+
+Use one calendar filter on the dashboard or the first three reports. Choose `day=2026-01-15`, `month=2026-01` or both `from=2026-01-01&to=2026-01-15`. Dates are inclusive in Asia/Damascus. The default is the current month. The older sales-summary endpoint still uses timestamps with an exclusive end. Register balances and stock alerts are current as of `asOf` and stay independent of the sales period. Their individual routes reject date filters.
+
+The API returns exact decimal strings in SYP. CSV uses UTF-8, numeric amounts and SYP headers. PDF uses a local Typst renderer, an A4 layout and right-to-left tables in Arabic. Both include all matching report rows and totals. Search matches a case-insensitive substring before aggregation. Product names and SKUs use the current catalog, while financial values use the original invoice.
+
+### Try reporting in the demo
+
+On a fresh demo, sign in as `ops@example.com` and pass the bearer token in `$headers` as in the sign-in example. The January 2026 sample sale in Aleppo has 1,000 SYP net sales and 600 SYP profit. Signing in as `manager@example.com` shows the same local sales without the profit fields.
+
+```powershell
+$base = 'http://127.0.0.1:4001/api'
+Invoke-RestMethod "$base/dashboard?month=2026-01" -Headers $headers | ConvertTo-Json -Depth 8
+Invoke-WebRequest "$base/reports/branches?month=2026-01&lang=ar&format=pdf" -Headers $headers -OutFile branches-ar.pdf
+Invoke-WebRequest "$base/reports/products?month=2026-01&lang=en&format=csv" -Headers $headers -OutFile products-en.csv
+```
+
 ## Test without a running application database
 
 With the backend dependencies installed, set `PG_BIN` to your local PostgreSQL server tools directory and run `npm run test:api`. Vitest and Supertest exercise the HTTP endpoints against an isolated database using PostgreSQL single-user mode. This checks the SQL and HTTP responses. It does not exercise the Prisma driver, network concurrency or a production deployment.

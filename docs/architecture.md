@@ -115,6 +115,12 @@ FROM "ProfitEvent"
 GROUP BY "branchId";
 ```
 
+### Dashboard and exports
+
+The [reporting migration](../prisma/migrations/202612280004_reporting/migration.sql) extends `ProfitEvent` with sold and returned quantities. It checks the current manager role and branch inside `branch_report`. PostgreSQL filters rows before computing totals and conditionally projects financial fields. Calendar boundaries use midnight in Asia/Damascus through, but excluding, midnight after the last selected day. Sales, branches and products share the same event source. Stock and register sections instead use the current database snapshot.
+
+The dashboard reads all sections in one statement. Individual JSON, CSV and PDF reports share the same query and column definitions. Text cells in CSV are quoted and potential spreadsheet formulas are escaped. PDF uses a separate local process and a fixed Typst template. The process receives the authorized table as JSON and never evaluates labels, search terms or record values as template code.
+
 ## Implementation order
 
 1. Build sign-in, session rotation and shared permissions. Test cross-branch denial and financial field omission with two branches.

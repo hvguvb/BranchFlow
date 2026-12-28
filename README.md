@@ -2,6 +2,10 @@
 
 BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, [product pricing](docs/api.md#products-and-skus), [warehouse inventory, alerts and adjustment approvals](docs/api.md#warehouse-stock-and-counts), [cash registers, checkout and invoices](docs/api.md#cash-sales-and-invoices), and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
 
+## Dashboard and reports
+
+The [dashboard API](docs/api.md#dashboard-and-reports) compares sales across branches, ranks products by net units sold and shows current register balances and low-stock alerts. Each of its five report types supports English and Arabic CSV and PDF downloads. Run `npm --prefix backend install` to install the local PDF renderer. For Arabic PDFs the host needs an Arabic-capable font such as Arial on Windows or DejaVu Sans on Linux.
+
 ## Try the backend locally
 
 With Node.js 22.19 and the PostgreSQL server tools installed, run the following in PowerShell. Skip the backend installation if the dependencies are already present.

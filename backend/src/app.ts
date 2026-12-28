@@ -13,6 +13,7 @@ import { stockRoutes } from './stock.ts';
 import { salesRoutes } from './sales.ts';
 import { returnRoutes } from './returns.ts';
 import { transferRoutes } from './transfers.ts';
+import { reportRoutes } from './reports.ts';
 import { pathId } from './validation.ts';
 
 const period = z.strictObject({
@@ -101,6 +102,7 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     next();
   });
   api.get('/auth/me', (_req, res) => res.json(res.locals.actor));
+  api.use(reportRoutes(sql));
   api.use('/categories', inventoryRoutes(sql, 'Category'));
   api.use('/suppliers', inventoryRoutes(sql, 'Supplier'));
   api.use('/products', productRoutes(sql));
