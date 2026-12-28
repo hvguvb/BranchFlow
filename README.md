@@ -1,6 +1,31 @@
 # BranchFlow
 
-BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, [product pricing](docs/api.md#products-and-skus), [warehouse inventory, alerts and adjustment approvals](docs/api.md#warehouse-stock-and-counts), [cash registers, checkout and invoices](docs/api.md#cash-sales-and-invoices), and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma). The React client is planned.
+BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, [product pricing](docs/api.md#products-and-skus), [warehouse inventory, alerts and adjustment approvals](docs/api.md#warehouse-stock-and-counts), [cash registers, checkout and invoices](docs/api.md#cash-sales-and-invoices), and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma).
+
+## Run the React client
+
+Use Node 22.19 and install the client dependencies once from the project root.
+
+```powershell
+Push-Location frontend
+npm ci
+Pop-Location
+```
+
+Start the API in one terminal and the matching web command in a second terminal. Both commands run from the project root. Open [BranchFlow](http://127.0.0.1:5173) and sign in.
+
+| Data | API | Web |
+| --- | --- | --- |
+| Configured local database | `npm run api:start` | `npm run web:dev` |
+| Disposable demo | `npm run api:demo` | `npm run web:demo` |
+
+For the demo, use `ops@example.com` and the temporary password printed by the API. Choose January 2026 to see the sample sale. Register balances and low-stock alerts always show the current snapshot. Sign out before switching environments.
+
+Managers can explore five reports and download CSV or PDF files. Only Operations can switch branches and see profit. Other roles have read-only views of their assigned inventory, available products or approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
+
+Run `npm run web:build` to check TypeScript and build the client. In production serve `frontend/dist` and forward `/api` and `/health` to the API on the same HTTPS origin. Vite proxies these routes locally to port 4000 or 4001.
+
+For browser tests install Chromium once with `npx playwright install chromium --only-shell` inside `frontend`. Then run `npm run test:web` from the root. The suite starts its own disposable API and client on ports 4189 and 5187 and requires the backend dependencies and PostgreSQL tools.
 
 ## Dashboard and reports
 

@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  font-family: 'DM Sans Variable', 'Noto Sans Arabic Variable', sans-serif;
+  --bg: #f5f8f7; --paper: #fff; --text: #132d29; --muted: #627471;
+  --line: #d7e2de; --accent: #077759; --mint: #e5f6ef; --story: #e3f5ec;
+  --danger: #b93042; --focus: #36ba94;
+  color: var(--text); background: var(--bg);
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0c1716; --paper: #142422; --text: #effbf7; --muted: #a4bcb5;
+  --line: #344b47; --accent: #61dfb1; --mint: #1d3831; --story: #10342e;
+  --danger: #ff9a9a;
+}
+button, select { cursor: pointer }
+button:disabled { cursor: wait }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+.lucide { flex-shrink: 0; stroke-width: 1.8 }
+.brand, .language, .health, .field { display: flex; align-items: center; gap: .6rem }
+.brand { font-size: 1.55rem; font-weight: 800; letter-spacing: -.05em; width: fit-content }
+.language { font-size: .9rem; font-weight: 600; padding: 8px; border-radius: 12px }
+.icon:hover, .language:hover, .outlined:hover { background: var(--mint); color: var(--accent) }
+.primary { background: #087958; color: white; box-shadow: 0 3px 6px #13543b15 }
+.primary:hover { background: #066448 }
+.outlined { border: 1px solid var(--line); background: var(--paper) }
+.muted, .health { color: var(--muted) }
+.error { color: var(--danger); font-size: .9rem }
+.login { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh; background: var(--paper) }
+.login header { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: clamp(24px, 4vw, 56px) }
+.story {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 70%, #54c49525, transparent 56%), var(--story);
+  text-align: center; padding: 126px 0 32px;
+}
+.story h1 { font-size: clamp(2.6rem, 4.35vw, 5rem); font-weight: 750; line-height: 1.06; letter-spacing: -.058em }
+.story span, .forgot { color: var(--accent) }
+.story img { width: min(96%, 80vh); margin-top: clamp(16px, 4vh, 60px) }
+.entry { display: grid; place-items: center; position: relative; padding: 112px 10% 88px }
+.entry form { width: min(100%, 410px) }
+form h2 { font-size: clamp(2rem, 2.8vw, 2.6rem); font-weight: 750; letter-spacing: -.05em; line-height: 1.2 }
+form label { font-size: .93rem; font-weight: 650 }
+.forgot { font-size: .88rem; font-weight: 650 }
+.forgot:hover { text-decoration: underline }
+.field {
+  padding-inline: 16px 7px; color: var(--muted); border: 1px solid var(--line);
+  border-radius: 12px; height: 54px; margin-top: 8px; gap: 12px; box-shadow: 0 2px 3px #18312a06;
+}
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--mint) }
+.field input { color: var(--text); flex: 1; min-width: 0; height: 100%; outline: none }
+.field input::placeholder { color: var(--muted); opacity: .8 }
+.health { position: absolute; bottom: 34px; font-size: .82rem }
+.health::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.health[data-status=online]::before { background: #17ab78; box-shadow: 0 0 0 4px #17ab7818 }
+.health[data-status=offline]::before { background: var(--danger) }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 24px; min-width: 0 }
+.modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(400px, 90vw) }
+:lang(ar):is(h1,h2) { letter-spacing: normal; line-height: 1.5 }
+@media (max-width: 820px) {
+  .login { display: block }
+  .story { display: none }
+  .entry { padding-inline: 6%; min-height: 100dvh; grid-template-columns: 100% }
+  .login header { padding: 22px 5% }
+  .brand { font-size: 1.25rem; gap: 6px }
+  .brand img { width: 28px }
+  .language { font-size: .8rem; gap: 5px; padding: 4px }
+  .panel { padding: 16px }
+}

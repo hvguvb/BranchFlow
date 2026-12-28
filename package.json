@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "web:dev": "npm --prefix frontend run dev",
+    "web:demo": "npm --prefix frontend run dev -- --mode demo",
+    "web:build": "npm --prefix frontend run build",
+    "test:web": "npm --prefix frontend test",
     "api:demo": "npm --prefix backend run demo",
     "preapi:start": "node --env-file-if-exists=.env scripts/local-postgres.mjs auto",
     "api:start": "npm --prefix backend run start",
