@@ -1,0 +1,64 @@
+.directory { min-width: 0 }
+.toolbar, .branch-actions, .person, .tags, .saved, .branch-select, .directory-search {
+  display: flex; align-items: center; gap: 12px;
+}
+.toolbar { flex-wrap: wrap; margin-bottom: 22px }
+.directory select, .directory-search, .editor :is(input:not([type=checkbox]), select) {
+  border-radius: 11px; background: var(--paper); border: 1px solid var(--line); padding-inline: 12px;
+  min-height: 44px; min-width: 0; max-width: 100%; color: var(--text); font-size: .94rem; font-weight: 450;
+}
+.directory select { padding-inline-end: 8px }
+.branch-select { max-width: 100%; color: var(--accent) }
+.branch-select select { font-weight: 650 }
+.directory-search { flex: 1 1 240px; color: var(--muted); max-width: 420px }
+.directory-search:focus-within { outline: 2px solid var(--focus) }
+.directory-search input { outline: none; flex: 1; min-width: 0; color: var(--text) }
+.directory-search input::placeholder { color: var(--muted) }
+.segments { display: flex; gap: 3px; border-radius: 12px; padding: 4px; background: var(--paper); border: 1px solid var(--line) }
+.segments button { padding: 7px 15px; border-radius: 8px; font-size: .87rem; font-weight: 600; color: var(--muted) }
+.segments [aria-pressed=true], .branch-symbol, .initial, .saved { color: var(--accent); background: var(--mint) }
+.saved { border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: .9rem }
+.branch-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,295px),1fr)); gap: 18px }
+.branch-grid article { display: flex; flex-direction: column; justify-content: space-between; gap: 24px }
+.branch-symbol, .initial { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0 }
+.initial { width: 38px; height: 38px; border-radius: 50%; font-weight: 700 }
+.branch-actions { flex-wrap: wrap; gap: 5px; border-top: 1px solid var(--line); padding-top: 16px }
+.workspace .employee-table { white-space: normal; overflow-wrap: anywhere }
+.employee-table th:nth-child(1) { width: 40% }
+.employee-table th:nth-child(2) { width: 30% }
+.employee-table th:not(.text-end) { text-align: start }
+.employee-table tbody tr:last-child td { border-bottom: none }
+.person > div { min-width: 0 }
+.tags { gap: 5px; flex-wrap: wrap }
+.tags span { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; font-size: .81rem }
+.state { color: var(--muted); font-weight: 600; font-size: .85rem; display: inline-flex; gap: 7px; align-items: center }
+.state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.state[data-active=true] { color: var(--accent) }
+.editor.modal { width: min(540px,94vw); max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere }
+.editor.modal, .editor form { display: flex; flex-direction: column; min-height: 0 }
+.editor-fields { overflow-y: auto; margin: -6px; padding: 6px; min-height: 76px }
+.editor-fields > fieldset { grid-template-columns: minmax(0,1fr) }
+.editor input:not([type=checkbox]), .editor select { width: 100% }
+.editor label { display: flex; align-items: center; gap: 8px }
+.editor label:has(input:not([type=checkbox]),select) { display: grid }
+.editor input[type=checkbox] { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--accent) }
+.editor :disabled { cursor: default }
+.editor .destructive { background: #b02c42 }
+.role-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.role-picker label { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .84rem; font-weight: 550; cursor: pointer }
+.role-picker label:has(:checked) { background: var(--mint); border-color: var(--accent) }
+.role-picker label:has(:disabled) { cursor: default; opacity: .75 }
+@media (max-width: 1020px) {
+  .employee-table, .employee-table tbody { display: block }
+  .employee-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .employee-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-block: 16px }
+  .workspace .employee-table td { padding: 0; border: 0 }
+  .employee-table td:nth-child(1), .employee-table td:nth-child(2) { grid-column: 1 / -1 }
+}
+@media (max-width: 560px) {
+  .toolbar { gap: 10px }
+  .toolbar > select, .branch-select { flex: 1 1 auto }
+  .toolbar > .primary { flex-grow: 1 }
+  .directory-search { flex-basis: 100%; max-width: none }
+  .role-picker { grid-template-columns: 1fr }
+}

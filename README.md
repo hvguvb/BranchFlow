@@ -23,6 +23,12 @@ For the demo, use `ops@example.com` and the temporary password printed by the AP
 
 Managers can explore five reports and download CSV or PDF files. Only Operations can switch branches and see profit. Other roles have read-only views of their assigned inventory, available products or approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
 
+### Branches and employees
+
+Sign in as Operations to open **Branches**. Create a branch, edit its name or code, or select **View team**. Archiving preserves history. The API blocks archiving while a branch has active employees, stock, transfers in transit, unresolved returns or pending adjustments. Restore a branch from **Archived**.
+
+In **Employees**, search by name or email and filter by role and account status. Operations can add employees, assign multiple roles, transfer employees, reset passwords and deactivate or reactivate accounts. Changing access, email or password ends that employee’s sessions. Operations cannot change their own roles, branch or active status. Branch managers can only view employees in their assigned branch.
+
 Run `npm run web:build` to check TypeScript and build the client. In production serve `frontend/dist` and forward `/api` and `/health` to the API on the same HTTPS origin. Vite proxies these routes locally to port 4000 or 4001.
 
 For browser tests install Chromium once with `npx playwright install chromium --only-shell` inside `frontend`. Then run `npm run test:web` from the root. The suite starts its own disposable API and client on ports 4189 and 5187 and requires the backend dependencies and PostgreSQL tools.

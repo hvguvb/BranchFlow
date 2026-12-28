@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, ReceiptText, Store } from 'lucide-react'
+import { Boxes, Building2, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, ReceiptText, Store, Users } from 'lucide-react'
 import { signOut, type Employee } from './api'
 import { Brand, Loading, Preferences } from './components/common'
 import { Data, Table, type Row } from './components/data'
@@ -8,12 +8,13 @@ import { Button } from './components/ui/button'
 import './workspace.css'
 
 const Reporting = lazy(() => import('./Reporting'))
+const Management = lazy(() => import('./Management'))
 const feeds = {
   inventory: { url: 'inventory', fields: ['sku','name','warehouse','available','damaged'] },
   catalog: { url: 'sales/checkout', fields: ['sku','name','warehouse','priceSyp'] },
   refunds: { url: 'returns?status=APPROVED', fields: ['reference','invoiceNo','refundSyp'] },
 }
-const icons = { overview: LayoutDashboard, reports: ChartColumn, inventory: Boxes, catalog: Store, refunds: ReceiptText, profile: CircleUserRound }
+const icons = { overview: LayoutDashboard, reports: ChartColumn, branches: Building2, staff: Users, inventory: Boxes, catalog: Store, refunds: ReceiptText, profile: CircleUserRound }
 type Page = keyof typeof icons
 
 function Feed({ page, branch }: { page: keyof typeof feeds; branch: number }) {
@@ -36,16 +37,19 @@ function Feed({ page, branch }: { page: keyof typeof feeds; branch: number }) {
   </section>
 }
 
-export default function Workspace({ user }: { user: Employee }) {
+export default function Workspace({ user, onUser }: { user: Employee; onUser: (employee: Employee) => void }) {
   const { t } = useTranslation()
   const ops = user.roles.includes('OPERATIONS_MANAGER')
   const pages: Page[] = []
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('overview', 'reports')
+  if (ops) pages.push('branches')
+  if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('staff')
   if (user.roles.includes('WAREHOUSE_MANAGER')) pages.push('inventory')
   if (user.roles.includes('SALES_STAFF')) pages.push('catalog')
   if (user.roles.includes('ACCOUNTANT')) pages.push('refunds')
   pages.push('profile')
   const [page, setPage] = useState(pages[0])
+  const [branchId, setBranchId] = useState(user.branchId)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const roles = user.roles.map(role => t(role)).join(' / ')
@@ -79,6 +83,9 @@ export default function Workspace({ user }: { user: Employee }) {
         </dl>
       </section> : page === 'overview' || page === 'reports'
         ? <Suspense fallback={<Loading/>}><Reporting ops={ops} overview={page === 'overview'}/></Suspense>
+        : page === 'branches' || page === 'staff'
+        ? <Suspense fallback={<Loading/>}><Management key={page} page={page} user={user} onUser={onUser}
+          branchId={branchId} showTeam={id => { setBranchId(id); setPage('staff') }}/></Suspense>
         : <Feed key={page} page={page} branch={user.branchId}/>}
     </main>
   </div>

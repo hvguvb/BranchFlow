@@ -110,5 +110,5 @@ export function App() {
   if (failed) return <div className="grid min-h-dvh place-items-center"><Failure retry={() => location.reload()}/></div>
   if (user === undefined) return <Loading/>
   if (!user) return <Login onLogin={setUser}/>
-  return <Suspense fallback={<Loading/>}><Workspace user={user}/></Suspense>
+  return <Suspense fallback={<Loading/>}><Workspace user={user} onUser={setUser}/></Suspense>
 }
