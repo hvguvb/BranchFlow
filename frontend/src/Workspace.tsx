@@ -28,7 +28,8 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('warehouses')
   if (ops || user.roles.includes('BRANCH_MANAGER') || user.roles.includes('WAREHOUSE_MANAGER')) pages.push('inventory')
   const managesSales = ops || user.roles.includes('BRANCH_MANAGER')
-  if (managesSales || user.roles.includes('SALES_STAFF')) pages.push('salesDesk')
+  const accountingOnly = !managesSales && !user.roles.includes('SALES_STAFF') && user.roles.includes('ACCOUNTANT')
+  if (managesSales || user.roles.includes('SALES_STAFF') || accountingOnly) pages.push('salesDesk')
   const steps = returnSteps(user.roles)
   if (steps.length) pages.push('returns')
   pages.push('profile')
@@ -55,7 +56,7 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
       <nav ref={navigation}>{pages.map(item => {
         const Icon = icons[item]
         return <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => setPage(item)}>
-          <Icon size={19}/>{t(item)}
+          <Icon size={19}/>{t(item === 'salesDesk' && accountingOnly ? 'accounting' : item)}
         </button>
       })}</nav>
       <div className="identity"><strong>{user.name}</strong><div className="muted text-sm">{roles}</div></div>

@@ -68,7 +68,9 @@ Choose **Returns** in the receiving branch. Operations alone has no return actio
 | Sales Staff | Look up Damascus invoice `DAM-1001`. Pick the Aleppo warehouse, enter quantities, review the estimate and submit. |
 | Warehouse Manager | Inspect `RET-1002`. Enter actual quantities including zero and mark received units sellable or damaged. Use separate requests for different conditions of the same item. |
 | Branch Manager | Review `RET-1003`. Approve or reject the refund. Only rejection is available for `RET-1007` because no units arrived. |
-| Accountant | Open `RET-1004`, select a register and record the cash refund once. Retry a lost response with the same reference without paying again. |
+| Accountant | In **Returns**, open `RET-1004`, select a register and record the cash refund once. Retry a lost response with the same reference without paying again. |
+
+In **Branch accounts**, accountants can review their own branch's invoices and export **Cash activity** for a Damascus calendar day to CSV or PDF. Cash activity reflects payments from this branch's registers, including refunds on sales from other branches. In **Registers**, choose **Count cash** to compare the actual cash against the current balance. Explain any difference before saving. Managers can see the latest count under **Sales & invoices**. Saving a count leaves the register open and preserves its balance.
 
 The original branch's sales decrease when the refund is posted. The receiving branch pays the refund and receives the inspected stock. Estimates reflect the original discount. The server calculates the final amount using actual quantities.
 

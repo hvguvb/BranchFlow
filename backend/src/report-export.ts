@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const titles = {
+  cash: ['Daily cash movements', 'حركة الصناديق اليومية'],
   sales: ['Sales over time', 'المبيعات حسب الفترة'],
   branches: ['Branch performance', 'أداء الفروع'],
   products: ['Product performance', 'مبيعات المنتجات'],
@@ -9,6 +10,9 @@ const titles = {
   registers: ['Cash registers', 'أرصدة الصناديق'],
 };
 const labels = {
+  time: ['Time', 'الوقت'], reference: ['Invoice / payment', 'الفاتورة أو رقم الصرف'],
+  cashInSyp: ['Receipts', 'المقبوضات'], cashOutSyp: ['Refunds paid', 'المرتجعات المصروفة'],
+  netCashSyp: ['Net cash flow', 'صافي الحركة'],
   period: ['Period','الفترة'], code: ['Code','الرمز'], branch: ['Branch','الفرع'],
   product: ['Product','المنتج'], sku: ['SKU','رمز المنتج'], warehouse: ['Warehouse','المستودع'],
   register: ['Register','الصندوق'], available: ['Available','المتاح'], lowThreshold: ['Threshold','حد التنبيه'],
@@ -26,10 +30,11 @@ export type Report = {
   groupBy?: 'day' | 'month'; rows: Row[]; totals: Row;
 };
 const dimensions: Record<Report['report'], Key[]> = {
+  cash: ['time','register','reference'],
   sales: ['period'], branches: ['code','branch'], products: ['sku','product'],
   'low-stock': ['branch','warehouse','sku','product'], registers: ['branch','register'],
 };
-const measures: Key[] = ['soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
+const measures: Key[] = ['cashInSyp','cashOutSyp','netCashSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
   'refundSyp','netSalesSyp','netCostSyp','profitSyp','available','lowThreshold','openingSyp','balanceSyp'];
 
 export function describe(data: Report, lang: 'en' | 'ar') {

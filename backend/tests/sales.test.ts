@@ -12,7 +12,7 @@ const password = randomBytes(24).toString('hex');
 const sales = '/api/branches/2/sales';
 const other = '/api/branches/1/sales';
 const till = { warehouseId: 2, registerId: 1 };
-let ops: string, manager: string, seller: string, warehouse: string;
+let ops: string, manager: string, seller: string, warehouse: string, accountant: string;
 const get = (path: string, token: string) => http.get(path).auth(token, { type: 'bearer' });
 const post = (path: string, token: string, data: object) =>
   http.post(path).auth(token, { type: 'bearer' }).send(data);
@@ -24,7 +24,9 @@ beforeAll(async () => {
   db.execute(`
     INSERT INTO "Employee" ("branchId",email,name,"passwordHash")
       SELECT 2,'sales@example.com','Sales',"passwordHash" FROM "Employee" WHERE id=1;
-    INSERT INTO "EmployeeRole" ("employeeId",role) VALUES (4,'SALES_STAFF');
+    INSERT INTO "Employee" ("branchId",email,name,"passwordHash")
+      SELECT 2,'accountant@example.com','Accountant',"passwordHash" FROM "Employee" WHERE id=1;
+    INSERT INTO "EmployeeRole" ("employeeId",role) VALUES (4,'SALES_STAFF'),(5,'ACCOUNTANT');
     INSERT INTO "Product" (sku,name,"categoryId","priceSyp","costSyp")
       VALUES ('A','Adapter',1,12.25,2.25), ('B','Battery',1,10.10,4), ('C','Case',1,7,3);
     INSERT INTO "Stock" ("warehouseId","productId",available,damaged)
@@ -38,8 +40,42 @@ beforeAll(async () => {
   manager = await login('manager');
   seller = await login('sales');
   warehouse = await login('warehouse');
+  accountant = await login('accountant');
 }, 300_000);
 afterAll(() => db.close());
+
+it('separates local invoice review and cash counts from selling and register management', async () => {
+  const day = '/cash?day=2026-01-01';
+  const count = { registerId: 1, expectedSyp: '1000.00', countedSyp: '990.25' };
+  await get(other + day, accountant).expect(403);
+  await get(other + '/registers', accountant).expect(403);
+  await get(other + '/invoice/ALP1', accountant).expect(403);
+  await get(sales + '/checkout', accountant).expect(403);
+  await post(sales, accountant, {}).expect(403);
+  await post(sales + '/registers', accountant, { name: 'New' }).expect(403);
+  await get(sales + day, seller).expect(403);
+  await get(sales + '/cash?day=2026-02-31', accountant).expect(400);
+  for (const token of [seller, manager, ops, warehouse]) {
+    await post(sales + '/cash/counts', token, count).expect(403);
+  }
+  await get(sales, accountant).expect(200);
+  const invoice = (await get(sales + '/invoice/ALP1', accountant).expect(200)).body;
+  expect(JSON.stringify(invoice)).not.toMatch(/cost|profit/i);
+  const report = (await get(sales + day, accountant).expect(200)).body;
+  expect(report.totals).toEqual({ cashInSyp: '1000.00', cashOutSyp: '0', netCashSyp: '1000.00' });
+  expect(report.rows[0]).toMatchObject({ time: '03:00:00', register: 'North', reference: 'ALP1' });
+  expect(JSON.stringify(report)).not.toMatch(/cost|profit/i);
+  const csv = await get(sales + day + '&format=csv', accountant).expect(200);
+  expect(csv.text).toContain('ALP1');
+  expect(csv.text).not.toMatch(/cost|profit/i);
+  await post(sales + '/cash/counts', accountant, count).expect(400, { error: 'CASH_NOTE_REQUIRED' });
+  await post(sales + '/cash/counts', accountant, { ...count, expectedSyp: '999' }).expect(409);
+  await post(sales + '/cash/counts', accountant, { ...count, registerId: 999 }).expect(404);
+  const saved = await post(sales + '/cash/counts', accountant, { ...count, note: 'Short' }).expect(201);
+  expect(saved.body.differenceSyp).toBe('-9.75');
+  const balances = (await get(sales + '/registers', manager).expect(200)).body;
+  expect(balances[0]).toMatchObject({ balanceSyp: '1000.00', lastCount: { actorId: 5, note: 'Short', differenceSyp: '-9.75' } });
+}, 120_000);
 
 it('limits register management and keeps balances and costs out of checkout', async () => {
   const data = { name: 'South', openingSyp: '120.45' };

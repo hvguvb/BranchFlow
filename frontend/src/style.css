@@ -14,7 +14,7 @@
   --danger: #ff9a9a;
 }
 button, select { cursor: pointer }
-button:disabled { cursor: wait }
+button:disabled { cursor: not-allowed }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
 .lucide { flex-shrink: 0; stroke-width: 1.8 }
 .brand, .language, .health, .field { display: flex; align-items: center; gap: .6rem }

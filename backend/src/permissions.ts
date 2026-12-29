@@ -20,6 +20,12 @@ export const canReadBranch = (actor: Employee, id: number) =>
 export const canSell = (actor: Employee, id: number) =>
   isOperations(actor) || (actor.roles.includes('SALES_STAFF') && actor.branchId === id);
 
+export const canReconcile = (actor: Employee, id: number) =>
+  actor.roles.includes('ACCOUNTANT') && actor.branchId === id;
+
+export const canReviewSales = (actor: Employee, id: number) =>
+  canReadBranch(actor, id) || canReconcile(actor, id);
+
 export const canTransfer = (actor: Employee, id: number) =>
   actor.branchId === id && actor.roles.includes('WAREHOUSE_MANAGER');
 

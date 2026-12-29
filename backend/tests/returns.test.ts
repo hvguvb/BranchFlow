@@ -133,6 +133,15 @@ it('posts one cross-branch payment, credits stock by condition and reverses only
   await pay(id,'NEW-REF').expect(409);
   expect(await cash()).toEqual(['982.67','37.32']);
   expect(await stock()).toEqual([[1,2,0,0],[1,3,0,0],[2,2,1,0],[2,3,0,1]]);
+  const [day] = await db.sql<string>`SELECT to_jsonb(("paidAt" AT TIME ZONE 'Asia/Damascus')::date) AS data
+    FROM "Refund" WHERE "paymentRef"='PAY-1'`;
+  const statement = await http.get('/api/branches/2/sales/cash?day=' + day)
+    .auth(tokens.get('accountant')!, { type: 'bearer' }).expect(200);
+  expect(statement.body.rows).toContainEqual(expect.objectContaining({
+    register: 'North', reference: 'PAY-1', cashOutSyp: '17.33', netCashSyp: '-17.33',
+  }));
+  expect(statement.body.totals.cashOutSyp).toBe('17.33');
+  expect(JSON.stringify(statement.body)).not.toMatch(/DAM-1|cost|profit/i);
   expect(await db.sql`SELECT to_jsonb(count(*)) AS data FROM "StockMovement" WHERE kind='RETURN'`).toEqual([2]);
   expect(await db.sql`SELECT jsonb_build_array("branchId",count(*)) AS data FROM "AuditEvent"
     WHERE entity='ReturnRequest' AND "entityId"=${id} GROUP BY "branchId" ORDER BY "branchId"`).toEqual([[1,4],[2,4]]);

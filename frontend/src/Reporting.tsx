@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Download, Wallet, TrendingUp, PackageCheck, CircleAlert, Banknote } from 'lucide-react'
-import { request } from './api'
+import { Wallet, TrendingUp, PackageCheck, CircleAlert, Banknote } from 'lucide-react'
+import { Export } from './components/export'
 import { Data, Empty, Table, number, type Row, type Column } from './components/data'
-import { Button } from './components/ui/button'
 
 const kinds = ['sales','branches','products','registers','low-stock']
 type Report = { rows: Row[]; totals: Row; columns: Column[]; title: string; branch: string | null }
@@ -75,32 +74,6 @@ function Overview({ data, ops, month }: { data: Dashboard; ops: boolean; month: 
         <div className="summary"><CircleAlert size={19}/>{t('alerts')} <strong>{number(data['low-stock'].totals.alerts)}</strong></div>
       </div>
     </section>
-  </div>
-}
-
-function Export({ path, name }: { path: string; name: string }) {
-  const { t } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  async function download(format: string) {
-    setBusy(true)
-    setFailed(false)
-    try {
-      const response = await request(path + '&format=' + format)
-      const url = URL.createObjectURL(await response.blob())
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'branchflow-' + name + '.' + format
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 30000)
-    } catch { setFailed(true) } finally { setBusy(false) }
-  }
-  return <div className="flex flex-wrap gap-2 items-center">
-    {failed && <p role="alert" className="error">{t('error')}</p>}
-    {['csv','pdf'].map(format => <Button key={format} variant="outline" disabled={busy}
-      aria-label={t('download') + ' ' + format.toUpperCase()} onClick={() => download(format)}>
-      <Download size={16}/>{format.toUpperCase()}
-    </Button>)}
   </div>
 }
 

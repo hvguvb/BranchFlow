@@ -25,7 +25,8 @@ function estimate(line: Capacity, quantity: number) {
 function ReturnForm({ path, invoice, choices, done }: Props & { invoice: Invoice; choices: Choice[] }) {
   const { t } = useTranslation()
   const [warehouseId, choose] = useState(choices.length === 1 ? choices[0].id : 0)
-  const [values, edit] = useState<Record<number, string>>({})
+  const allQuantities = () => Object.fromEntries(invoice.lines.map(line => [line.saleLineId, String(line.remaining)]))
+  const [values, edit] = useState<Record<number, string>>(() => invoice.lines.length === 1 ? allQuantities() : {})
   const [reference] = useState(() => newReference('RT'))
   const [confirm, show] = useState(false)
   const [uncertain, flag] = useState(false)
@@ -39,7 +40,13 @@ function ReturnForm({ path, invoice, choices, done }: Props & { invoice: Invoice
   const total = number(decimal(selected.reduce((sum, line) => sum + line.share, 0n)))
   const invalid = lines.some(l => l.invalid)
   const exhausted = !lines.some(l => l.remaining)
+  const warehousePicker = <select aria-label={t('receivingWarehouse')} required disabled={uncertain || !choices.length}
+    value={warehouseId || ''} onChange={e => choose(Number(e.target.value))}>
+    <option value="" disabled>{t('chooseWarehouse')}</option>
+    {choices.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+  </select>
   async function send() {
+    if (!warehouseId) throw new ApiError(400, 'chooseWarehouse')
     try {
       await request(path, undefined, { method: 'POST', body: {
         invoiceNo: invoice.invoiceNo, reference, warehouseId,
@@ -55,13 +62,10 @@ function ReturnForm({ path, invoice, choices, done }: Props & { invoice: Invoice
   return <section className="panel return-card">
     <div className="return-head">
       <h2>{t('invoiceNo')} <bdi>{invoice.invoiceNo}</bdi></h2>
-      <select aria-label={t('receivingWarehouse')} disabled={uncertain || !choices.length} value={warehouseId}
-        onChange={e => choose(Number(e.target.value))}>
-        <option value="0" disabled>{t('receivingWarehouse')}</option>
-        {choices.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-      </select>
+      {lines.length > 1 && !exhausted && <Button variant="outline" disabled={uncertain}
+        onClick={() => edit(allQuantities())}>{t('returnAll')}</Button>}
+      {warehousePicker}
     </div>
-    {!choices.length && <p className="muted mb-4">{t('needWarehouse')}</p>}
     <table className="catalog-table">
       <thead><tr>{['name','returnable','remainingAmount','returnQty','estimate'].map(k => <th key={k}>{t(k)}</th>)}</tr></thead>
       <tbody>{lines.map(line => <tr key={line.saleLineId}>
@@ -77,17 +81,21 @@ function ReturnForm({ path, invoice, choices, done }: Props & { invoice: Invoice
       </tr>)}</tbody>
     </table>
     {invalid && <p role="alert" className="error">{t('RETURN_QUANTITY_EXCEEDED')}</p>}
+    {!exhausted && !invalid && (!choices.length || !selected.length) &&
+      <p className="muted mt-4 text-sm" role="status">{t(!choices.length ? 'needWarehouse' : 'enterReturnQty')}</p>}
     {uncertain && <p role="alert" className="error">{t('uncertainReturn')} <bdi>{reference}</bdi></p>}
     {exhausted ? <p className="muted mt-4">{t('nothingLeft')}</p> : <div className="return-footer">
       <div>{t('estimate')} <strong><bdi>{invalid ? '—' : total}</bdi> {t('amount')}</strong></div>
-      <Button disabled={!warehouseId || invalid || !selected.length} onClick={() => show(true)}>
+      <Button disabled={!choices.length || invalid || !selected.length} onClick={() => show(true)}>
         {t(uncertain ? 'retry' : 'checkRequest')}
       </Button>
     </div>}
     {confirm && <Editor title="checkRequest" submit={uncertain ? 'retry' : 'sendRequest'} close={() => show(false)} save={send}>
       <div><strong><bdi>{reference}</bdi></strong>
-        <p className="muted"><bdi>{invoice.invoiceNo}</bdi> · <bdi>{choices.find(w => w.id === warehouseId)?.name}</bdi></p>
+        <p className="muted">{t('invoiceNo')} <bdi>{invoice.invoiceNo}</bdi></p>
       </div>
+      <label>{t('receivingWarehouse')}{warehousePicker}</label>
+      {!warehouseId && <p className="muted text-sm">{t('chooseBeforeSend')}</p>}
       {selected.map(line => <div key={line.saleLineId} className="return-head">
         <bdi>{line.name} × {line.quantity}</bdi><strong>{number(decimal(line.share))} {t('amount')}</strong>
       </div>)}

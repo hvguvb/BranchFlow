@@ -249,16 +249,18 @@ A shortfall on any line returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the who
 
 ## Cash sales and invoices
 
-Use `/api/branches/:id/sales` with a bearer token. Sales staff and branch managers are limited to their assigned branch. Operations can use every route across branches.
+Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts requires the local accountant role.
 
 | Method | Relative path | Access and behavior |
 | --- | --- | --- |
 | POST | `/registers` | Managers create a register with `{"name":"Main","openingSyp":"10000.00"}`. Opening cash defaults to zero. Names are unique per branch. |
-| GET | `/registers` | Managers see opening and current SYP balances. |
+| GET | `/registers` | Managers and accountants see opening and current SYP balances and the latest cash count, if any. |
+| GET | `/cash?day=2026-01-01` | Managers and accountants see receipts after discounts, paid refunds and net cash flow by Damascus day. Supports `lang=en\|ar` and `format=json\|csv\|pdf`. |
+| POST | `/cash/counts` | Local accountants record a physical count, e.g. `{"registerId":1,"expectedSyp":"1000.00","countedSyp":"995.50","note":"Missing change"}`. A difference requires a note. A changed balance returns 409. Counts are audit records and leave cash balances unchanged. |
 | GET | `/checkout` | Sales staff and Operations see register choices and available products by warehouse with selling prices. |
 | POST | `/` | Sales staff and Operations issue a completed cash invoice. Only Operations can grant a nonzero discount. |
-| GET | `/` | Managers see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
-| GET | `/:saleId` | Managers can read branch receipts. Sales staff can reprint receipts they issued. |
+| GET | `/` | Managers and accountants see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
+| GET | `/:saleId` | Managers and accountants can read branch receipts. Sales staff can reprint receipts they issued. |
 | GET | `/invoice/:invoiceNo` | Look up one exact invoice number with the same branch and seller checks as lookup by ID. |
 
 ### Try checkout in the demo

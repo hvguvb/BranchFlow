@@ -82,7 +82,7 @@ for (const [account, title, content] of [
   ['warehouse','Inventory','Aleppo warehouse'],
   ['damascus','Inventory','Damascus warehouse'],
   ['sales','Available products','CAB-01'],
-  ['accountant','Approved returns','No records'],
+  ['accountant','Branch accounts','Daily cash movements'],
 ]) {
   test(account + ' only sees assigned work', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })

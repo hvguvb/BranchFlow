@@ -1,6 +1,7 @@
 import express, { type Response } from 'express';
 import { z } from 'zod';
-import { canReadBranch, canSell, isOperations, type Employee } from './permissions.ts';
+import { canReadBranch, canReviewSales, canSell, isOperations, type Employee } from './permissions.ts';
+import { cashRoutes } from './cash.ts';
 import { repository, type Sql } from './repository.ts';
 import { amount, displayName, id, pathId, reference } from './validation.ts';
 
@@ -30,19 +31,25 @@ export function salesRoutes(sql: Sql) {
     const home = pathId.safeParse(req.params.branchId);
     if (!home.success) return invalid(res);
     const actor: Employee = res.locals.actor;
-    if (!canReadBranch(actor, home.data) && !canSell(actor, home.data)) return forbidden(res);
-    if (!(await store.branches(home.data)).length) return res.status(404).json({ error: 'BRANCH_NOT_FOUND' });
+    if (!canReviewSales(actor, home.data) && !canSell(actor, home.data)) return forbidden(res);
+    const [branch] = await store.branches(home.data);
+    if (!branch) return res.status(404).json({ error: 'BRANCH_NOT_FOUND' });
+    res.locals.branchName = branch.name;
     res.locals.branch = home.data;
     next();
   });
   router.use(express.json({ limit: '24kb' }));
+  router.use('/cash', cashRoutes(sql));
 
   router.get('/registers', async (_req, res) => {
     const home: number = res.locals.branch;
-    if (!canReadBranch(res.locals.actor, home)) return forbidden(res);
-    res.json(await sql`SELECT jsonb_build_object('id',id,'branchId',"branchId",'name',name,
-      'openingSyp',"openingSyp"::text,'balanceSyp',"balanceSyp"::text) AS data
-      FROM "RegisterBalance" WHERE "branchId"=${home} ORDER BY id`);
+    if (!canReviewSales(res.locals.actor, home)) return forbidden(res);
+    res.json(await sql`SELECT jsonb_strip_nulls(jsonb_build_object('id',r.id,'branchId',r."branchId",'name',r.name,
+      'openingSyp',r."openingSyp"::text,'balanceSyp',r."balanceSyp"::text,'lastCount',(
+        SELECT a.details || jsonb_build_object('at',a."occurredAt",'actorId',a."actorId")
+        FROM "AuditEvent" a WHERE a.entity='Register' AND a.action='COUNT' AND a."entityId"=r.id
+          AND a."branchId"=r."branchId" ORDER BY a.id DESC LIMIT 1
+      ))) AS data FROM "RegisterBalance" r WHERE r."branchId"=${home} ORDER BY r.id`);
   });
 
   router.post('/registers', async (req, res) => {
@@ -100,7 +107,7 @@ export function salesRoutes(sql: Sql) {
   });
 
   router.get('/', async (req, res) => {
-    if (!canReadBranch(res.locals.actor, res.locals.branch)) return forbidden(res);
+    if (!canReviewSales(res.locals.actor, res.locals.branch)) return forbidden(res);
     const query = history.safeParse(req.query);
     if (!query.success) return invalid(res);
     const { invoiceNo = '', beforeId = 0 } = query.data;
@@ -120,7 +127,7 @@ export function salesRoutes(sql: Sql) {
     const id = typeof target.data === 'number' ? target.data : 0;
     const invoiceNo = typeof target.data === 'string' ? target.data : '';
     const actor: Employee = res.locals.actor;
-    const all = canReadBranch(actor, res.locals.branch);
+    const all = canReviewSales(actor, res.locals.branch);
     const [invoice] = await sql`SELECT invoice_details(id) AS data FROM "Sale"
       WHERE (id=${id} OR "invoiceNo"=${invoiceNo}) AND "branchId"=${res.locals.branch}
         AND (${Number(all)}=1 OR "soldById"=${actor.id})`;

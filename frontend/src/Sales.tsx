@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Building2, Plus, ReceiptText, RefreshCw, Search, ShoppingCart, Wallet } from 'lucide-react'
+import { Building2, Plus, ReceiptText, RefreshCw, Search, ShoppingCart, Wallet, BookOpen } from 'lucide-react'
 import { ApiError, get, request, type Employee } from './api'
 import { amount } from './money'
 import { Data, Empty, number } from './components/data'
@@ -10,40 +10,45 @@ import { Editor } from './components/editor'
 import type { Branch } from './components/management-dialog'
 import { Receipt, SoldAt, type Invoice, type Sale } from './components/receipt'
 import { Checkout, type Options } from './components/checkout'
+import { Cashbook, CashCount, LastCount, type Register } from './components/cash'
 import './inventory-setup.css'
 import './sales.css'
 
-type Register = { id: number; name: string; openingSyp: string; balanceSyp: string }
-
-function Registers({ path }: { path: string }) {
+function Registers({ path, manager, accountant }: { path: string; manager: boolean; accountant: boolean }) {
   const { t } = useTranslation()
   const [creating, create] = useState(false)
+  const [counting, count] = useState<Register>()
   const [revision, refresh] = useState(0)
   async function save(form: FormData) {
     const name = String(form.get('name')).trim()
     const openingSyp = amount(String(form.get('openingSyp')))
     if (!name) throw new ApiError(400, 'INVALID_REQUEST')
-    await request(path, undefined, { method: 'POST', body: { name, openingSyp } })
+    await request(path + '/registers', undefined, { method: 'POST', body: { name, openingSyp } })
     create(false)
     refresh(revision + 1)
   }
   return <section className="panel">
     <div className="toolbar justify-between">
       <h2>{t('registers')}</h2>
-      <Button onClick={() => create(true)}><Plus size={18}/>{t('openRegister')}</Button>
+      {manager && <Button onClick={() => create(true)}><Plus size={18}/>{t('openRegister')}</Button>}
     </div>
-    {!!revision && !creating && <Saved/>}
-    <Data<Register[]> key={revision} path={path}>{rows => !rows.length ? <Empty/> :
+    {!!revision && !creating && !counting && <Saved/>}
+    <Data<Register[]> key={revision} path={path + '/registers'}>{rows => !rows.length ? <Empty/> :
       <table className="catalog-table">
         <thead><tr><th>{t('register')}</th><th className="text-end">{t('openingCash')}</th>
-          <th className="text-end">{t('currentCash')}</th></tr></thead>
+          <th className="text-end">{t('currentCash')}</th><th>{t('lastCashCount')}</th>
+          {accountant && <th>{t('actions')}</th>}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}>
           <td><strong><bdi>{row.name}</bdi></strong> <span className="muted">#{row.id}</span></td>
           <td data-field={t('openingCash')} className="text-end"><bdi>{number(row.openingSyp)}</bdi></td>
           <td data-field={t('currentCash')} className="text-end"><strong><bdi>{number(row.balanceSyp)}</bdi></strong></td>
+          <td data-field={t('lastCashCount')}>{row.lastCount ? <LastCount count={row.lastCount}/> : '—'}</td>
+          {accountant && <td><Button variant="outline" onClick={() => count(row)}>{t('reconcile')}</Button></td>}
         </tr>)}</tbody>
       </table>}
     </Data>
+    {counting && <CashCount register={counting} path={path + '/cash/counts'} close={() => count(undefined)}
+      saved={() => { count(undefined); refresh(revision + 1) }}/>}
     {creating && <Editor title="openRegister" submit="openRegister" close={() => create(false)} save={save}>
       <label>{t('registerName')}<input name="name" required maxLength={120} dir="auto"/></label>
       <label>{t('openingCash')}<input name="openingSyp" required defaultValue="0" inputMode="decimal" dir="ltr"/></label>
@@ -52,7 +57,7 @@ function Registers({ path }: { path: string }) {
   </section>
 }
 
-function Invoices({ path, manager }: { path: string; manager: boolean }) {
+function Invoices({ path, reviewAll }: { path: string; reviewAll: boolean }) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [invoice, display] = useState<Invoice>()
@@ -75,7 +80,7 @@ function Invoices({ path, manager }: { path: string; manager: boolean }) {
   }
   if (invoice) return <Receipt invoice={invoice} issued={false} next={() => display(undefined)}/>
   return <section className="panel">
-    {!manager && <p className="muted mb-4">{t('ownReceipts')}</p>}
+    {!reviewAll && <p className="muted mb-4">{t('ownReceipts')}</p>}
     <form className="toolbar" onSubmit={search}>
       <label className="directory-search"><Search size={18}/>
         <input aria-label={t('invoiceNumber')} placeholder={t('invoiceNumber')} required maxLength={64}
@@ -84,7 +89,7 @@ function Invoices({ path, manager }: { path: string; manager: boolean }) {
       <Button type="submit" disabled={busy}>{t('findInvoice')}</Button>
     </form>
     {error && <p className="error mb-4" role="alert">{t(error)}</p>}
-    {manager && <Data<Sale[]> path={path + (pages.length ? '?beforeId=' + pages.at(-1) : '')}>{sales => <>
+    {reviewAll && <Data<Sale[]> path={path + (pages.length ? '?beforeId=' + pages.at(-1) : '')}>{sales => <>
       {!sales.length ? <Empty/> : <table className="catalog-table">
         <thead><tr>{['invoiceNo','when','register','seller','total','actions'].map(k => <th key={k}>{t(k)}</th>)}</tr></thead>
         <tbody>{sales.map(row => <tr key={row.id}>
@@ -104,7 +109,7 @@ function Invoices({ path, manager }: { path: string; manager: boolean }) {
   </section>
 }
 
-const sections = { checkout: ShoppingCart, registers: Wallet, invoices: ReceiptText }
+const sections = { checkout: ShoppingCart, cashbook: BookOpen, registers: Wallet, invoices: ReceiptText }
 type Section = keyof typeof sections
 
 function Desk({ user, branchId, branches, selectBranch }: {
@@ -114,7 +119,8 @@ function Desk({ user, branchId, branches, selectBranch }: {
   const ops = user.roles.includes('OPERATIONS_MANAGER')
   const manager = ops || user.roles.includes('BRANCH_MANAGER')
   const seller = ops || user.roles.includes('SALES_STAFF')
-  const [section, setSection] = useState<Section>(seller ? 'checkout' : 'registers')
+  const accountant = user.roles.includes('ACCOUNTANT') && user.branchId === branchId
+  const [section, setSection] = useState<Section>(seller ? 'checkout' : manager ? 'registers' : 'cashbook')
   const [version, reload] = useState(0)
   const [invoice, issued] = useState<Invoice>()
   const [hasItems, lock] = useState(false)
@@ -126,7 +132,7 @@ function Desk({ user, branchId, branches, selectBranch }: {
     lock(false)
   }
   return <div className="directory sales-desk">
-    <h1>{t(!manager && section === 'checkout' && !invoice ? 'catalog' : 'salesDesk')}</h1>
+    <h1>{t(!seller && !manager ? 'accounting' : !manager && section === 'checkout' && !invoice ? 'catalog' : 'salesDesk')}</h1>
     {branches && <label className="branch-select mb-5"><Building2 size={20}/>
       <select aria-label={t('branch')} disabled={hasItems} value={branchId} onChange={e => {
         change(section)
@@ -137,7 +143,8 @@ function Desk({ user, branchId, branches, selectBranch }: {
     </label>}
     <div className="catalog-switch">
       {(Object.keys(sections) as Section[]).map(tab => {
-        if ((tab === 'checkout' && !seller) || (tab === 'registers' && !manager)) return null
+        if (tab === 'checkout' && !seller) return null
+        if ((tab === 'registers' || tab === 'cashbook') && !manager && !accountant) return null
         const Icon = sections[tab]
         return <button key={tab} disabled={hasItems} aria-pressed={section === tab} onClick={() => change(tab)}>
           <Icon size={18}/>{t(tab)}
@@ -148,8 +155,9 @@ function Desk({ user, branchId, branches, selectBranch }: {
     </div>
     <div key={version}>
       {invoice ? <Receipt invoice={invoice} issued next={() => change('checkout')}/>
-        : section === 'registers' ? <Registers path={path + '/registers'}/>
-        : section === 'invoices' ? <Invoices path={path} manager={manager}/>
+        : section === 'cashbook' ? <Cashbook path={path + '/cash'}/>
+        : section === 'registers' ? <Registers path={path} manager={manager} accountant={accountant}/>
+        : section === 'invoices' ? <Invoices path={path} reviewAll={manager || accountant}/>
         : <Data<Options> path={path + '/checkout'}>{options =>
           <Checkout path={path} ops={ops} options={options} lock={lock} openRegisters={manager ? () => change('registers') : undefined}
             complete={result => { lock(false); issued(result); window.scrollTo(0,0) }}/>

@@ -51,6 +51,8 @@ The server must omit restricted values from API responses, dashboards, reports, 
 
 **Branch and employee management.** Only the Branch Operations Manager can change branches, employee accounts or role assignments. Branch managers have read-only access to staff records at their assigned branch. Archiving a branch or deactivating an employee preserves their transaction and audit history.
 
+**Branch accounting.** Accountants review branch invoices and register balances, export daily cash activity and record physical counts. A difference requires an explanation and leaves the ledger balance unchanged. Managers can review the latest count and daily cash activity. The paying branch records cash outflows even when a different branch issued the original invoice.
+
 **Returns and refunds.** Employees can view the return details needed for their assigned step at their own branch. Only the branch manager can authorize a refund. Only the accountant can issue it after approval.
 
 **Inventory adjustments.** Each request requires a documented reason and one independent approval. The branch manager reviews requests from the warehouse manager at the same branch. The Branch Operations Manager reviews requests from branch managers. Nobody can approve their own request, even if they hold multiple roles.
