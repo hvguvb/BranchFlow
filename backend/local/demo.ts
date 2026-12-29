@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import express from 'express';
 import { createApp } from '../src/app.ts';
 import { bootstrap } from '../src/bootstrap.ts';
 import { disposableDatabase } from './postgres.ts';
@@ -18,8 +19,26 @@ await bootstrap(db.sql, {
 db.execute(readFileSync(new URL('./sample.sql', import.meta.url), 'utf8'));
 db.execute(readFileSync(new URL('./returns.sql', import.meta.url), 'utf8'));
 db.execute(readFileSync(new URL('./transfers.sql', import.meta.url), 'utf8'));
+if (process.env.DEMO_DATA !== 'minimal') {
+  db.execute(readFileSync(new URL('./showcase.sql', import.meta.url), 'utf8'));
+}
 
-const app = createApp(db.sql, { secret: randomBytes(32).toString('hex'), secureCookies: false });
+// Only this disposable, loopback-only process offers role selection. Route
+// each choice through the normal login checks without bundling a password.
+const app = express();
+const accounts = ['ops', 'sales', 'warehouse', 'manager', 'accountant', 'damascus'];
+app.post('/api/auth/demo', express.json({ limit: '1kb' }), (req, res, next) => {
+  if (req.get('X-BranchFlow') !== '1' || !accounts.includes(req.body?.account)) {
+    res.sendStatus(403);
+    return;
+  }
+  req.url = '/api/auth/login';
+  req.body = { email: req.body.account + '@example.com', password };
+  next();
+});
+app.use(createApp(db.sql, {
+  secret: randomBytes(32).toString('hex'), secureCookies: false, cookieName: 'bf_demo_refresh',
+}));
 const server = app.listen(port, '127.0.0.1', () => {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Unable to start demo');

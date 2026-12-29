@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "demo": "node frontend/demo.mjs",
     "web:dev": "npm --prefix frontend run dev",
     "web:demo": "npm --prefix frontend run dev -- --mode demo",
     "web:build": "npm --prefix frontend run build",

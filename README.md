@@ -12,16 +12,20 @@ npm ci
 Pop-Location
 ```
 
-Start the API in one terminal and the matching web command in a second terminal. Both commands run from the project root. Open [BranchFlow](http://127.0.0.1:5173) and sign in.
+### Explore the sample company
+
+With the backend and frontend dependencies and PostgreSQL tools installed, run `npm run demo` from the project root. Open [the local demo](http://127.0.0.1:5175) and choose a role. Sign out to switch roles. The demo has three branches, four warehouses, four registers, twelve products and 92 invoices, including recent sales for the current dashboard. Stop with Ctrl+C. Each start builds a fresh disposable database and uses a separate session cookie. Changes never go to the configured PostgreSQL database.
+
+To run the two processes separately, start the API and matching web command in separate terminals from the project root.
 
 | Data | API | Web |
 | --- | --- | --- |
-| Configured local database | `npm run api:start` | `npm run web:dev` |
-| Disposable demo | `npm run api:demo` | `npm run web:demo` |
+| [Configured local database](http://127.0.0.1:5173) | `npm run api:start` | `npm run web:dev` |
+| [Disposable demo](http://127.0.0.1:5175) | `npm run api:demo` | `npm run web:demo` |
 
-For the demo, use `ops@example.com` and the temporary password printed by the API. Choose January 2026 to see the sample sale. Register balances and low-stock alerts always show the current snapshot. Sign out before switching environments.
+The configured app requires a real account. Only the disposable API supports the role picker. Keep it on loopback and use fictional data. Register balances and low-stock alerts always show the current snapshot.
 
-Managers can explore five reports and download CSV or PDF files. Only Operations can switch branches and see profit. Other roles have read-only views of their assigned inventory, available products or approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
+Managers can explore five reports and download CSV or PDF files. Only Operations can switch branches and see profit. Warehouse managers can count inventory at their own branch. Sales staff can issue cash invoices and accountants can view approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
 
 ### Branches and employees
 
@@ -40,6 +44,33 @@ Sign in as Operations and open **Product catalog**. Start in **Categories** if t
 Open **Warehouses** and select a branch to manage its warehouses. Branch managers see only active warehouses at their own branch and cannot access the product catalog or purchasing costs. Creating a warehouse or product does not change stock levels.
 
 Use **Archived** to restore records. Active products must be reassigned before their category can be archived, and suppliers must be unlinked from active products before archiving. Restoring a product lets you replace an archived category and review its active supplier links. Stock and pending operations can block product and warehouse archiving.
+
+### Inventory and stock counts
+
+In **Inventory**, Operations selects a branch and uses **Open stock** once per product and warehouse. **Edit threshold** changes the alert level. Select **Low stock** to find balances at or below that level. Search by name or SKU and filter by warehouse. **Movements** shows signed changes for available and damaged stock separately.
+
+Warehouse and branch managers use **Record count** to report a difference in available units at their own branch. Enter the physical quantity and a reason. In **Stock counts**, a different branch manager at that branch reviews warehouse manager requests, and Operations reviews branch manager requests. Approval applies the difference to the current balance, preserving intervening transactions. Rejection leaves the balance unchanged. Refresh to see changes made by another user.
+
+### Cash sales and invoices
+
+Open **Sales & invoices**. A branch manager or Operations can use **Registers** to record opening cash once and review each register's current SYP balance. Each demo branch has a register ready to use.
+
+Sales staff can sell at their assigned branch, and Operations can choose any branch. In **Checkout**, choose a warehouse and register, then add products by name or SKU. Only Operations can enter a discount. This amount applies once to the whole line. Review the total, collect the cash, and confirm to post the sale. A price change or insufficient stock blocks the whole basket.
+
+Use **Print invoice** to print or save a PDF from the browser. Managers can browse branch history under **Invoices**. Sales staff can reprint their own invoices by entering the full invoice number. If the connection drops during confirmation, use **Try again** in the same window to reuse the original invoice number. The basket is held in memory. If the window closed, check the invoice number or ask a manager to check the register history before repeating the sale.
+
+### Returns and refunds
+
+Choose **Returns** in the receiving branch. Operations alone has no return actions. The demo role picker covers each step in Aleppo. You can follow one new request by its reference, or try an existing request at any step.
+
+| Demo role | Try this |
+| --- | --- |
+| Sales Staff | Look up Damascus invoice `DAM-1001`. Pick the Aleppo warehouse, enter quantities, review the estimate and submit. |
+| Warehouse Manager | Inspect `RET-1002`. Enter actual quantities including zero and mark received units sellable or damaged. Use separate requests for different conditions of the same item. |
+| Branch Manager | Review `RET-1003`. Approve or reject the refund. Only rejection is available for `RET-1007` because no units arrived. |
+| Accountant | Open `RET-1004`, select a register and record the cash refund once. Retry a lost response with the same reference without paying again. |
+
+The original branch's sales decrease when the refund is posted. The receiving branch pays the refund and receives the inspected stock. Estimates reflect the original discount. The server calculates the final amount using actual quantities.
 
 ## Dashboard and reports
 

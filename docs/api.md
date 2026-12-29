@@ -4,6 +4,8 @@
 
 Run `npm run api:demo` from the project root after installing the backend dependencies. Use a second PowerShell 7 window for the requests below. Enter the temporary password shown in the first window.
 
+For the full web demo, run `npm run demo` instead and open [the role picker](http://127.0.0.1:5175). The disposable launcher adds a local `POST /api/auth/demo` handler for sample accounts only. It delegates to the standard login and uses a separate cookie. The configured API has no demo handler. The web demo uses a free API port, so use the standalone command above for the port 4001 examples.
+
 ```powershell
 $base = 'http://127.0.0.1:4001/api'
 $password = Read-Host 'Temporary demo password' -MaskInput
@@ -181,11 +183,11 @@ Use the prefix `/api/branches/:id/inventory` for every path in this table. Opera
 | --- | --- | --- |
 | GET | `/` | Stock by warehouse, including available and damaged units, selling price, threshold and alert status |
 | GET | `/alerts` | Current rows where available units are at or below the threshold |
-| GET | `/movements` | Posted movements, newest first |
+| GET | `/movements` | Posted movements, newest first, with current product name, SKU and warehouse name |
 | POST | `/stock` | Operations opens a balance once with `warehouseId`, `productId`, `available` and optional `lowThreshold` (default 0) |
 | PATCH | `/stock` | Operations updates `lowThreshold` for a `warehouseId` and `productId` pair |
 | POST | `/adjustments` | Submit a physical count for available units and a reason |
-| GET | `/adjustments` | Review history with `canReview`. Filter by `decision=PENDING`, `APPROVED` or `REJECTED`. |
+| GET | `/adjustments` | Review history with `canReview`, current product name, SKU and warehouse name. Filter by `decision=PENDING`, `APPROVED` or `REJECTED`. |
 | PATCH | `/adjustments/:id` | Decide with `{"decision":"APPROVED"}` or `{"decision":"REJECTED"}` |
 
 All collection reads support `warehouseId` and `productId` filters. Inventory and alert reads also support `q` for a product name or SKU. Alerts are computed on request. A zero balance with a zero threshold is out of stock and appears in alerts.
@@ -257,6 +259,7 @@ Use `/api/branches/:id/sales` with a bearer token. Sales staff and branch manage
 | POST | `/` | Sales staff and Operations issue a completed cash invoice. Only Operations can grant a nonzero discount. |
 | GET | `/` | Managers see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
 | GET | `/:saleId` | Managers can read branch receipts. Sales staff can reprint receipts they issued. |
+| GET | `/invoice/:invoiceNo` | Look up one exact invoice number with the same branch and seller checks as lookup by ID. |
 
 ### Try checkout in the demo
 
@@ -273,7 +276,9 @@ Start a fresh demo and sign in as `ops@example.com`. Send this JSON to `POST /ap
 
 Use a unique invoice number across branches. It is trimmed and uppercased, with the same character rules as a SKU. Include 1–100 distinct products from a single warehouse. Each quantity must be a positive integer. Omit `discountSyp` for zero. Prices come from the catalog at checkout. The response includes the receipt ID, timestamp, line snapshots and exact SYP totals. The sales summary includes profit only for Operations.
 
-Expect HTTP 201 on creation. Retry the same request with the same seller and invoice number to recover the original receipt with HTTP 200, even after sellout. Changing the seller, branch, till, warehouse, product, quantity or discount returns HTTP 409 `INVOICE_CONFLICT`. Reordering lines is safe. An unavailable quantity returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the entire basket unposted. A discount above the line gross returns HTTP 400 `INVALID_DISCOUNT`.
+The React client sends each line's quoted unit price as `expectedPriceSyp`. This optional check rejects a new sale with HTTP 409 `PRICE_CHANGED` if any quoted price differs from the locked catalog price. The server always determines the selling price.
+
+Expect HTTP 201 on creation. Retry the same request with the same seller and invoice number to recover the original receipt with HTTP 200, even after sellout or a price change. Changing the seller, branch, till, warehouse, product, quantity or discount returns HTTP 409 `INVOICE_CONFLICT`. Reordering lines is safe. An unavailable quantity returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the entire basket unposted. A discount above the line gross returns HTTP 400 `INVALID_DISCOUNT`.
 
 ## Returns and refunds
 
@@ -307,7 +312,7 @@ Start a fresh `npm run api:demo` and use the temporary password printed in the t
 | `manager@example.com` | PATCH `/api/branches/2/returns/:returnId/review` | `{"decision":"APPROVED"}` |
 | `accountant@example.com` | POST `/api/branches/2/returns/:returnId/refund` | `{"registerId":1,"paymentRef":"CASH-01"}` |
 
-The recorded refund is 500 SYP. The North register drops from 1,000 to 500 SYP. Aleppo still has two sellable cables and now has one damaged cable. Repeat the last request to verify that the same refund ID comes back and those balances remain unchanged.
+The recorded refund is 500 SYP. The North register drops by 500 SYP. Aleppo warehouse #2 still has two sellable cables and now has one damaged cable. Repeat the last request to verify that the same refund ID comes back and those balances remain unchanged.
 
 ## Dashboard and reports
 
