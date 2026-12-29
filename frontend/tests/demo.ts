@@ -3,13 +3,13 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 
-export function useDemo() {
+export function useDemo(data: 'minimal' | 'showcase' = 'minimal') {
   let api: ChildProcess
   let password: string
 
   test.beforeAll(async () => {
     api = spawn(process.execPath, ['--import', 'tsx', 'local/demo.ts'], {
-      cwd: resolve('../backend'), env: { ...process.env, DEMO_PORT: '4189' },
+      cwd: resolve('../backend'), env: { ...process.env, DEMO_PORT: '4189', DEMO_DATA: data },
       stdio: ['pipe','pipe','inherit'], windowsHide: true,
     })
     password = await new Promise<string>((accept, reject) => {

@@ -20,7 +20,7 @@ async function checked(response: Response) {
   return response
 }
 
-async function auth(action: string, body?: { email: string; password: string }) {
+async function auth(action: string, body?: { email: string; password: string } | { account: string }) {
   return checked(await fetch('/api/auth/' + action, {
     method: 'POST', credentials: 'same-origin',
     headers: { 'X-BranchFlow': '1', ...(body && { 'Content-Type': 'application/json' }) },
@@ -96,8 +96,16 @@ async function identify() {
   return user
 }
 
-export async function signIn(email: string, password: string) {
-  const data = await (await auth('login', { email, password })).json()
+export function signIn(email: string, password: string) {
+  return startSession(auth('login', { email, password }))
+}
+
+export function demoSignIn(account: string) {
+  return startSession(auth('demo', { account }))
+}
+
+async function startSession(response: Promise<Response>) {
+  const data = await (await response).json()
   generation++
   token = data.accessToken
   return identify()

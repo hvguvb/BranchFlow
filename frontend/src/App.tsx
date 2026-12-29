@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { ApiError, restore, sessionEvents, signIn, type Employee } from './api'
+import { ApiError, demoSignIn, restore, sessionEvents, signIn, type Employee } from './api'
 import { Button } from './components/ui/button'
 import { Brand, Failure, Loading, Preferences } from './components/common'
 
@@ -33,18 +33,21 @@ function Login({ onLogin }: { onLogin: (employee: Employee) => void }) {
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function login(start: () => Promise<Employee>) {
     if (busy) return
-    const data = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
     try {
-      onLogin(await signIn(String(data.get('email')).trim(), String(data.get('password'))))
+      onLogin(await start())
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0
       setError(status === 429 ? 'rate' : status === 401 || status === 400 ? 'invalid' : 'error')
     } finally { setBusy(false) }
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    void login(() => signIn(String(data.get('email')).trim(), String(data.get('password'))))
   }
   return <main className="login">
     <header><Brand/><Preferences/></header>
@@ -53,7 +56,18 @@ function Login({ onLogin }: { onLogin: (employee: Employee) => void }) {
       <img src="/branches.svg" alt="" width="660" height="420" />
     </section>
     <section className="entry">
-      <form onSubmit={submit}>
+      {import.meta.env.MODE === 'demo' ? <div className="demo-login">
+        <h2 className="text-3xl font-bold">{t('demoTitle')}</h2>
+        <p className="muted mt-2 mb-5">{t('demoHelp')}</p>
+        {Object.entries({ ops: 'OPERATIONS_MANAGER', sales: 'SALES_STAFF', warehouse: 'WAREHOUSE_MANAGER',
+          manager: 'BRANCH_MANAGER', accountant: 'ACCOUNTANT' }).map(([account, role]) =>
+          <Button key={account} variant="outline" className="w-full justify-between py-3 mb-2 text-start"
+            disabled={busy} onClick={() => login(() => demoSignIn(account))}>
+            <span>{t(role)}<small className="muted block mt-1 font-normal">{t('demo_' + account)}</small></span>
+            <ArrowRight className="rtl:rotate-180" size={18}/>
+          </Button>)}
+        {error && <p className="error" role="alert">{t(error)}</p>}
+      </div> : <form onSubmit={submit}>
         <h2>{t('welcome')}</h2>
         <p className="muted mt-2 mb-9">{t('intro')}</p>
         <label htmlFor="email">{t('email')}</label>
@@ -87,7 +101,7 @@ function Login({ onLogin }: { onLogin: (employee: Employee) => void }) {
           {t(busy ? 'loggingIn' : 'login')}
           {busy ? <LoaderCircle className="animate-spin" size={20}/> : <ArrowRight className="rtl:rotate-180" size={20}/>}
         </Button>
-      </form>
+      </form>}
       <Health/>
     </section>
   </main>

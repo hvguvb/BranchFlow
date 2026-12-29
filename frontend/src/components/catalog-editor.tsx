@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../api'
 import { Editor } from './editor'
+import { amount, digits } from '../money'
 
 export type Named = { id: number; name: string; phone?: string | null; archivedAt: string | null }
 export type Product = {
@@ -19,15 +20,6 @@ export const labels = {
 }
 
 const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
-const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) % 16))
-
-// Normalize the typed decimal as text to preserve NUMERIC(18,2) precision.
-function amount(value: string) {
-  const normalized = digits(value).replace('٫', '.').replace(/^0+(?=\d)/, '')
-  if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(normalized)) throw new ApiError(400, 'invalidAmount')
-  const [whole, fraction = ''] = normalized.split('.')
-  return whole + '.' + fraction.padEnd(2, '0')
-}
 
 function productChanges(form: FormData, prior?: Product) {
   const sku = field(form, 'sku').toUpperCase()

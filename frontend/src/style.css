@@ -37,7 +37,9 @@ button:disabled { cursor: wait }
 .story span, .forgot { color: var(--accent) }
 .story img { width: min(96%, 80vh); margin-top: clamp(16px, 4vh, 60px) }
 .entry { display: grid; place-items: center; position: relative; padding: 112px 10% 88px }
-.entry form { width: min(100%, 410px) }
+.entry form, .demo-login { width: min(100%, 410px) }
+.demo-tag { font-size: .75rem; background: var(--mint); color: var(--accent); padding: 5px 9px; border-radius: 8px; font-weight: 650 }
+.workspace header:has(.demo-tag) { gap: 6px; flex-wrap: wrap }
 form h2 { font-size: clamp(2rem, 2.8vw, 2.6rem); font-weight: 750; letter-spacing: -.05em; line-height: 1.2 }
 form label { font-size: .93rem; font-weight: 650 }
 .forgot { font-size: .88rem; font-weight: 650 }
