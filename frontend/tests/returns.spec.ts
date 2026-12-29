@@ -1,0 +1,113 @@
+import { test, expect, type Page } from '@playwright/test'
+import { createServer, type ViteDevServer } from 'vite'
+import { useDemo } from './demo'
+
+const { login } = useDemo('showcase')
+let demo: ViteDevServer
+
+test.beforeAll(async () => {
+  const target = 'http://127.0.0.1:4189'
+  demo = await createServer({ mode: 'demo', server: {
+    port: 5188, proxy: { '/api': target, '/health': target },
+  } })
+  await demo.listen()
+})
+test.afterAll(async () => { await demo?.close() })
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const card = (page: Page, ref: string) => page.locator('.return-card').filter({ hasText: ref })
+const submit = (page: Page) => page.getByRole('dialog').locator('[type=submit]').click()
+
+async function changeRole(page: Page, name: string) {
+  await button(page, 'Sign out').click()
+  await page.locator('.demo-login button').filter({ hasText: name }).click()
+  await button(page, 'Returns').click()
+}
+
+test('demo roles handle a discounted partial return across branches and retry one payment', async ({ page }, info) => {
+  test.setTimeout(180000)
+  const dialog = page.getByRole('dialog')
+  await page.goto('http://127.0.0.1:5188/')
+  await expect(page.locator('.demo-login button')).toHaveCount(5)
+  await page.screenshot({ path: info.outputPath('roles.png'), fullPage: true })
+  await page.locator('.demo-login button').filter({ hasText: 'Branch Operations Manager' }).click()
+  await expect(page.locator('.ranking li').first()).toBeVisible()
+  await expect(page.locator('.metrics .metric').first()).not.toHaveText('0 SYP')
+  await expect(button(page, 'Returns')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('seeded.png'), fullPage: true })
+  await changeRole(page, 'Sales Staff')
+  await button(page, 'Try DAM-1001').click()
+  await page.getByRole('combobox', { name: 'Receiving warehouse' }).selectOption({ label: 'Aleppo warehouse' })
+  const qty = page.getByLabel('Return quantity CHG-20')
+  await qty.fill('4')
+  await expect(button(page, 'Review request')).toBeDisabled()
+  await qty.fill('٢')
+  await page.getByLabel('Return quantity AUD-01').fill('1')
+  await expect(page.locator('.return-footer')).toContainText('395,000')
+  await page.screenshot({ path: info.outputPath('request.png'), fullPage: true })
+  await button(page, 'Review request').click()
+  await submit(page)
+  await expect(page.locator('.saved')).toContainText('submitted')
+  const ref = await page.locator('.saved strong').innerText()
+  await changeRole(page, 'Warehouse Manager')
+  const ticket = card(page, ref)
+  await expect(ticket).not.toContainText('SYP')
+  await ticket.getByText('Inspect items').click()
+  const quantities = dialog.getByLabel('Received', { exact: true })
+  await quantities.nth(0).fill('3')
+  await quantities.nth(1).fill('1')
+  await dialog.getByRole('combobox').nth(0).selectOption('SELLABLE')
+  await dialog.getByRole('combobox').nth(1).selectOption('DAMAGED')
+  await submit(page)
+  await expect(dialog.getByRole('alert')).toContainText('requested quantity')
+  await quantities.nth(0).fill('١')
+  await submit(page)
+  await expect(page.locator('.saved')).toContainText('Inspection sent')
+  await changeRole(page, 'Branch Manager')
+  await expect(ticket).toContainText('315,000')
+  await expect(ticket).toContainText('Damaged')
+  await ticket.getByText('Approve refund').click()
+  await submit(page)
+  await expect(page.locator('.saved')).toContainText('Approved for payment')
+  await changeRole(page, 'Accountant')
+  await ticket.getByText('Record refund').click()
+  await dialog.getByRole('combobox').selectOption({ label: 'North' })
+  await dialog.getByRole('checkbox').check()
+  const payments: object[] = []
+  const statuses: number[] = []
+  await page.route('**/returns/*/refund', async route => {
+    payments.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    statuses.push(response.status())
+    if (payments.length === 1) return route.abort('failed')
+    await route.fulfill({ response })
+  })
+  await submit(page)
+  await expect(dialog.getByRole('alert')).toContainText('Do not pay cash again')
+  await expect(dialog.getByRole('combobox')).toBeDisabled()
+  await submit(page)
+  await expect(page.locator('.saved')).toContainText('315,000')
+  expect(payments[0]).toEqual(payments[1])
+  expect(statuses).toEqual([201, 200])
+  await expect(ticket).toHaveCount(0)
+  await expect(card(page, 'RET-1004')).toBeVisible()
+})
+
+test('Arabic review requires rejection for zero received units and fits a phone', async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await login(page, 'manager')
+  await button(page, 'Returns').click()
+  await page.getByText('العربية').click()
+  await page.locator('header .icon').click()
+  const zero = card(page, 'RET-1007')
+  await expect(zero).toBeVisible()
+  await expect(zero.getByText('الموافقة على الاسترداد')).toHaveCount(0)
+  await expect(card(page, 'RET-1003').getByText('الموافقة على الاسترداد')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await page.screenshot({ path: info.outputPath('return-ar.png'), fullPage: true })
+  await zero.getByText('رفض الإرجاع').click()
+  await expect(page.getByRole('dialog').locator('[type=submit]')).toBeInViewport({ ratio: 1 })
+  await submit(page)
+  await expect(page.locator('.saved')).toContainText('رُفض')
+  await expect(zero).toHaveCount(0)
+})

@@ -23,14 +23,13 @@ const period = z.strictObject({
 const deny = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const unauthorized = (res: Response) => deny(res, 401, 'UNAUTHORIZED');
 const invalid = (res: Response) => deny(res, 400, 'INVALID_REQUEST');
-const refreshCookie = 'bf_refresh';
-
-function refreshToken(req: Request) {
+function refreshToken(req: Request, refreshCookie: string) {
   const value = parseCookie(req.headers.cookie ?? '')[refreshCookie];
   return value && /^[\w-]{43}$/.test(value) ? value : undefined;
 }
 
-export function createApp(sql: Sql, options: { secret: string; secureCookies: boolean }) {
+export function createApp(sql: Sql, options: { secret: string; secureCookies: boolean; cookieName?: 'bf_demo_refresh' }) {
+  const refreshCookie = options.cookieName ?? 'bf_refresh';
   const store = repository(sql);
   const jwt = accessTokens(options.secret);
   const cookie = { path: '/api/auth', sameSite: 'strict' as const, httpOnly: true, secure: options.secureCookies };
@@ -76,14 +75,14 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
   });
 
   auth.post('/refresh', async (req, res) => {
-    const old = refreshToken(req);
+    const old = refreshToken(req, refreshCookie);
     if (!old) return unauthorized(res);
     const refresh = newRefreshToken();
     return issue(res, await store.rotate(digest(old), digest(refresh)), refresh);
   });
 
   auth.post('/logout', async (req, res) => {
-    const token = refreshToken(req);
+    const token = refreshToken(req, refreshCookie);
     if (token) await store.logout(digest(token));
     res.clearCookie(refreshCookie, cookie);
     res.sendStatus(204);

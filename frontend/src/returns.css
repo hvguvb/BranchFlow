@@ -1,0 +1,25 @@
+.returns { overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.returns .directory-search { width: 100% }
+.returns .toolbar.mb-0 { margin-bottom: 0 }
+.returns .catalog-table th:first-child { width: 30% }
+.return-head, .return-footer, .return-total {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.return-head > * { min-width: 0 }
+.return-card > .return-head { margin-bottom: 20px }
+.return-card .return-head select { max-width: min(100%, 300px) }
+.return-footer { margin-top: 20px }
+.return-footer strong, .return-total strong { color: var(--accent); margin-inline-start: 6px; font-size: 1.15rem }
+.return-total { background: var(--mint); border-radius: 12px; padding: 14px }
+.return-qty { border: 1px solid var(--line); width: 100px; border-radius: 10px; height: 42px; text-align: center; background: var(--paper) }
+.return-qty[aria-invalid=true] { border-color: var(--danger) }
+.return-qty:disabled { background: var(--bg) }
+.inspection-line { padding-block-start: 14px; border-top: 1px solid var(--line); min-width: 0 }
+.inspection-fields { margin-top: 10px; display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: 12px }
+.inspection-fields label { min-width: 0; grid-template-columns: minmax(0, 1fr) }
+@media (max-width: 560px) {
+  .return-card .return-head select, .return-footer > * { width: 100%; max-width: 100% }
+  .return-footer button { flex-grow: 1; white-space: normal }
+  .inspection-fields { grid-template-columns: minmax(0,1fr) }
+  .return-card .catalog-table tr { padding: 12px }
+}
