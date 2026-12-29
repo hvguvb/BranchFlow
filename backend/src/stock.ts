@@ -61,10 +61,12 @@ export function stockRoutes(sql: Sql) {
     if (!query.success) return invalid(res);
     const { warehouseId = 0, productId = 0 } = query.data;
     res.json(await sql`SELECT jsonb_build_object('id',m.id, 'warehouseId',w.id, 'productId',m."productId",
+        'name',p.name, 'sku',p.sku, 'warehouse',w.name,
         'kind',m.kind, 'delta',m.delta, 'condition',m.condition, 'occurredAt',m."occurredAt",
         'actorId',m."actorId", 'adjustmentId',m."adjustmentId", 'saleLineId',m."saleLineId",
         'returnLineId',m."returnLineId",'transferLineId',m."transferLineId") AS data
       FROM "StockMovement" m JOIN "Warehouse" w ON w.id=m."warehouseId"
+      JOIN "Product" p ON p.id=m."productId"
       WHERE w."branchId"=${res.locals.branch} AND (${warehouseId}=0 OR w.id=${warehouseId})
         AND (${productId}=0 OR m."productId"=${productId})
       ORDER BY m."occurredAt" DESC, m.id DESC`);
@@ -92,8 +94,10 @@ export function stockRoutes(sql: Sql) {
     const actor: Employee = res.locals.actor;
     const branchId: number = res.locals.branch;
     const all = canReadBranch(actor, branchId);
-    const rows = await sql<Adjustment>`SELECT to_jsonb(a) AS data FROM "Adjustment" a
-      JOIN "Warehouse" w ON w.id=a."warehouseId" WHERE w."branchId"=${branchId}
+    const rows = await sql<Adjustment>`SELECT to_jsonb(a) ||
+      jsonb_build_object('name',p.name, 'sku',p.sku, 'warehouse',w.name) AS data FROM "Adjustment" a
+      JOIN "Warehouse" w ON w.id=a."warehouseId" JOIN "Product" p ON p.id=a."productId"
+      WHERE w."branchId"=${branchId}
         AND (${Number(all)}=1 OR a."requestedById"=${actor.id})
         AND (${warehouseId}=0 OR w.id=${warehouseId}) AND (${productId}=0 OR a."productId"=${productId})
         AND (${decision}::text='' OR a.decision::text=${decision})

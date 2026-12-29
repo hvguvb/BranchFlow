@@ -1,0 +1,25 @@
+.stock-warning, .stock-preview, .stock-actions {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.stock-actions { justify-content: flex-end }
+.stock-preview { padding: 14px; background: var(--bg); border-radius: 12px; font-size: .9rem }
+.stock-preview strong { margin-inline-end: 10px }
+.stock-warning { font-weight: 600; font-size: .8rem; margin-top: 4px; gap: 5px }
+.stock-delta { font-weight: 700; color: var(--accent) }
+.stock-warning, .stock-delta[data-negative=true] { color: var(--danger) }
+.alerts-toggle span { border-radius: 6px; background: var(--bg); padding: 2px 6px }
+.alerts-toggle[aria-pressed=true] { border-color: var(--accent); background: var(--mint); color: var(--accent) }
+.catalog-switch .stock-refresh { margin-inline-start: auto; justify-content: center; min-width: 38px }
+@media (min-width: 1081px) {
+  .stock-table th:first-child { width: 25% }
+  .stock-table th:last-child { text-align: end }
+  .stock-table td:last-child { text-align: end }
+  .workspace .stock-table :is(th,td) { padding-inline: 10px }
+}
+@media (max-width: 1080px) {
+  .stock-table td:empty { display: none }
+}
+@media (max-width: 560px) {
+  .stock-table .stock-actions button { flex-grow: 1 }
+  .catalog-switch .stock-refresh { flex-grow: 0 }
+}

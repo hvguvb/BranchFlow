@@ -90,7 +90,8 @@ it('separates balances, records one opening, and computes threshold alerts witho
   await call('patch', path).send({ ...pair, lowThreshold: 4 }).expect(200);
   expect((await call('get', alerts)).body).toEqual([]);
   const movements = await call('get', inventory + '/movements?productId=' + pair.productId).expect(200);
-  expect(movements.body).toMatchObject([{ kind: 'OPENING', delta: 5 }]);
+  expect(movements.body).toMatchObject([{ kind: 'OPENING', delta: 5, name: 'Adapter', sku: 'ALERT-1', warehouse: 'Aleppo warehouse' }]);
+  expect(movements.body[0]).not.toHaveProperty('costSyp');
 }, 40000);
 
 it('posts the warehouse discrepancy once, preserving a sale made before approval', async () => {
@@ -150,6 +151,9 @@ it('keeps a count pending when applying it would make stock negative', async () 
   const request = await call('post', adjustments, warehouse)
     .send({ ...pair, counted: 1, reason: 'Missing units' }).expect(201);
   const path = adjustments + '/' + request.body.id;
+  const pending = await call('get', adjustments + '?productId=' + pair.productId, manager).expect(200);
+  expect(pending.body).toMatchObject([{ name: 'Adapter', sku: 'COUNT-3', warehouse: 'Aleppo warehouse', canReview: true }]);
+  expect(pending.body[0]).not.toHaveProperty('costSyp');
   await db.sql`UPDATE "Stock" SET available=2 WHERE "warehouseId"=2 AND "productId"=${pair.productId}
     RETURNING to_jsonb(id) AS data`;
   await call('patch', path, manager).send({ decision: 'APPROVED' }).expect(409, { error: 'STOCK_OUT_OF_RANGE' });
