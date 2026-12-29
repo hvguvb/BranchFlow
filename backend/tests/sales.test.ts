@@ -97,6 +97,9 @@ it('issues a cashier invoice once and protects other sellers and branches', asyn
   await get(sales + '/1', seller).expect(404);
   await get(other + '/' + body.id, ops).expect(404);
   await get(sales + '/' + body.id, seller).expect(200, body);
+  await get(sales + '/invoice/alp-002', seller).expect(200, body);
+  await get(sales + '/invoice/ALP1', seller).expect(404);
+  await get(other + '/invoice/ALP-002', ops).expect(404);
   const { body: history } = await get(sales + '?invoiceNo=alp-002', manager).expect(200);
   expect(history).toHaveLength(1);
   expect(history[0].totalSyp).toBe('21.00');
@@ -106,8 +109,12 @@ it('issues a cashier invoice once and protects other sellers and branches', asyn
 
 it('preserves snapshots, precise discounts, register credit, profit and one audit record', async () => {
   const register = (await post(sales + '/registers', ops, { name: 'Test', openingSyp: '0.30' }).expect(201)).body;
-  const lines = [{ productId: 3, quantity: 1 }, { productId: 2, quantity: 2, discountSyp: '0.15' }];
+  const lines = [{ productId: 3, quantity: 1, expectedPriceSyp: '10.10' },
+    { productId: 2, quantity: 2, discountSyp: '0.15', expectedPriceSyp: '12.25' }];
   const order = { ...till, registerId: register.id, invoiceNo: 'OPS-1', lines };
+  await post(sales, ops, { ...order, lines: [lines[0], { ...lines[1], expectedPriceSyp: '12.24' }] })
+    .expect(409, { error: 'PRICE_CHANGED' });
+  await get(sales + '/invoice/OPS-1', ops).expect(404);
   const { body } = await post(sales, ops, order).expect(201);
   expect(body).toMatchObject({ grossSyp: '34.60', discountSyp: '0.15', totalSyp: '34.45' });
   expect(body.lines[0]).toMatchObject({ sku: 'A', name: 'Adapter', unitPriceSyp: '12.25', totalSyp: '24.35' });

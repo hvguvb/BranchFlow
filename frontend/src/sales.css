@@ -1,0 +1,63 @@
+.sales-desk { overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.sales-desk button:disabled, .sales-desk select:disabled { cursor: default }
+.sales-desk .catalog-switch button:disabled:not([aria-pressed]), .sales-desk .catalog-switch [aria-pressed=false]:disabled,
+.sale-products button:disabled { opacity: .6 }
+.sales-desk .catalog-switch { flex-wrap: wrap }
+.sales-desk .branch-select select { min-width: 0 }
+.checkout-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr); align-items: start; gap: 20px }
+.sale-selectors { display: grid; gap: 14px; grid-template-columns: repeat(2,minmax(0,1fr)); margin-bottom: 20px }
+.sale-selectors label, .line-edit label { display: grid; gap: 6px; color: var(--muted); font-weight: 600; font-size: .85rem }
+.checkout-grid .directory-search { max-width: none }
+.sale-products { margin-top: 16px; max-height: max(45dvh, 300px); overflow-y: auto; padding: 5px; margin-inline: -5px }
+.sale-products button {
+  display: grid; width: 100%; text-align: start; align-items: center; gap: 12px; font-size: .92rem;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto; padding: 16px 8px; border-radius: 12px;
+}
+.sale-products button:hover:enabled { background: var(--bg) }
+.sale-price, .sale-products button > svg, .basket h2 svg { color: var(--accent); font-weight: 700 }
+.basket li { margin-top: 14px; border-top: 1px solid var(--line); padding-block: 12px 0; font-size: .92rem }
+.line-edit, .stepper { display: flex; align-items: center; flex-wrap: wrap }
+.line-edit { gap: 10px; align-items: flex-end; justify-content: space-between; margin-block: 8px }
+.line-edit label { flex: 1 1 115px; max-width: 160px; min-width: 0; font-size: .8rem }
+.stepper, .line-edit label input { background: var(--paper); border: 1px solid var(--line); border-radius: 11px }
+.line-edit label input { width: 100%; height: 42px; padding-inline: 10px; text-align: right; color: var(--text) }
+.stepper input { width: 60px; text-align: center; font-weight: 600 }
+.sale-totals { display: grid; gap: 12px; grid-template-columns: auto minmax(0, 1fr); font-size: .93rem; margin-block: 20px }
+.sale-totals dd { text-align: end; font-weight: 650 }
+.sale-totals dt { color: var(--muted) }
+.sale-totals :is(dt,dd):last-of-type { font-size: 1.2rem; color: var(--accent); font-weight: 750; padding-top: 8px }
+.editor .sale-totals { margin: 0; padding: 14px; border-radius: 10px; background: var(--bg) }
+.receipt-view { max-width: 900px; margin-inline: auto }
+.receipt-view .toolbar, .receipt-header { justify-content: space-between }
+.receipt-header, .receipt-info { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.receipt-header { padding-bottom: 22px; border-bottom: 1px dashed var(--line) }
+.receipt-header > div:last-child { color: var(--accent); text-align: end }
+.receipt-info { margin-block: 20px; font-size: .88rem; color: var(--muted) }
+.receipt-info time { margin-inline-end: auto }
+.receipt .sale-totals { max-width: 365px; margin-inline-start: auto; margin-bottom: 0 }
+@media (max-width: 1100px) {
+  .checkout-grid { grid-template-columns: minmax(0,1fr) }
+  .sale-products { max-height: 270px }
+}
+@media (max-width: 560px) {
+  .sale-selectors { grid-template-columns: minmax(0, 1fr) }
+  .sale-products button { grid-template-columns: minmax(0,1fr) auto; gap: 6px }
+  .sale-products button > svg { grid-area: 1 / 2 / span 2 / 3 }
+  .sale-products .initial { display: none }
+  .receipt-header > div:last-child { text-align: start }
+  .line-edit label { max-width: none }
+}
+@media print {
+  html:has(.receipt) { color-scheme: light; --paper: white; --bg: white; --text: black; --muted: #333; --accent: black; --line: #bbb }
+  .workspace:has(.receipt) { display: block; min-height: auto }
+  .workspace:has(.receipt) :is(header,aside,h1,.catalog-switch,.branch-select,.toolbar) { display: none }
+  .workspace:has(.receipt) main, .workspace .receipt { border: 0; padding: 0; width: 100%; max-width: none }
+  .receipt-view { max-width: none }
+  .receipt .catalog-table { display: table }
+  .receipt .catalog-table thead { position: static; clip-path: none; width: auto; height: auto; overflow: visible }
+  .receipt .catalog-table tbody { display: table-row-group }
+  .receipt .catalog-table tr { display: table-row; break-inside: avoid }
+  .workspace .receipt .catalog-table :is(td,th) { display: table-cell; padding: 8px; border-bottom: 1px solid #bbb }
+  .receipt .catalog-table td[data-field]::before { content: none }
+  .receipt .sale-totals { break-inside: avoid }
+}

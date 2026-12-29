@@ -5,7 +5,9 @@ import { repository, type Sql } from './repository.ts';
 import { amount, displayName, id, pathId, reference } from './validation.ts';
 
 const register = z.strictObject({ name: displayName, openingSyp: amount.default('0') });
-const line = z.strictObject({ productId: id, quantity: id, discountSyp: amount.default('0') });
+const line = z.strictObject({
+  productId: id, quantity: id, discountSyp: amount.default('0'), expectedPriceSyp: amount.optional(),
+});
 const checkout = z.strictObject({
   invoiceNo: reference, warehouseId: id, registerId: id,
   lines: z.array(line).min(1).max(100)
@@ -15,7 +17,7 @@ const history = z.strictObject({ invoiceNo: reference.optional(), beforeId: path
 const statusCodes = {
   FORBIDDEN: 403, BRANCH_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, WAREHOUSE_NOT_FOUND: 404,
   PRODUCT_NOT_FOUND: 404, INVALID_REQUEST: 400, INVALID_DISCOUNT: 400,
-  INVOICE_CONFLICT: 409, REGISTER_EXISTS: 409, INSUFFICIENT_STOCK: 409,
+  INVOICE_CONFLICT: 409, REGISTER_EXISTS: 409, INSUFFICIENT_STOCK: 409, PRICE_CHANGED: 409,
 };
 type Failure = { error: keyof typeof statusCodes };
 const invalid = (res: Response) => res.status(400).json({ error: 'INVALID_REQUEST' });
@@ -77,9 +79,21 @@ export function salesRoutes(sql: Sql) {
     if (!body.success) return invalid(res);
     const { invoiceNo, warehouseId, registerId, lines } = body.data;
     if (!isOperations(actor) && lines.some(item => /[1-9]/.test(item.discountSyp))) return forbidden(res);
-    const [result] = await sql<Failure | { created: boolean; invoice: unknown }>`SELECT checkout_sale(
-      ${actor.id}::int,${res.locals.branch}::int,${warehouseId}::int,${registerId}::int,
-      ${invoiceNo}::text,${JSON.stringify(lines)}::jsonb) AS data`;
+    // Keep the quoted prices locked through posting in the same statement.
+    // A replay must return the original snapshot even after a catalog edit.
+    const [result] = await sql<Failure | { created: boolean; invoice: unknown }>`
+      WITH basket AS (SELECT ${JSON.stringify(lines)}::jsonb AS items),
+      prices AS MATERIALIZED (
+        SELECT p."priceSyp", i."expectedPriceSyp"
+        FROM basket b, jsonb_to_recordset(b.items) i("productId" int, "expectedPriceSyp" numeric)
+        JOIN "Product" p ON p.id=i."productId"
+        WHERE i."expectedPriceSyp" IS NOT NULL ORDER BY p.id FOR SHARE OF p
+      )
+      SELECT CASE WHEN NOT EXISTS (SELECT FROM "Sale" WHERE "invoiceNo"=${invoiceNo})
+        AND EXISTS (SELECT FROM prices WHERE "priceSyp"<>"expectedPriceSyp")
+        THEN jsonb_build_object('error','PRICE_CHANGED')
+        ELSE checkout_sale(${actor.id}::int,${res.locals.branch}::int,${warehouseId}::int,${registerId}::int,
+          ${invoiceNo}::text,items) END AS data FROM basket`;
     if (!result) throw new Error('Missing checkout result');
     if ('error' in result) return res.status(statusCodes[result.error]).json(result);
     res.status(result.created ? 201 : 200).json(result.invoice);
@@ -99,13 +113,16 @@ export function salesRoutes(sql: Sql) {
       GROUP BY s.id ORDER BY s.id DESC LIMIT 50`);
   });
 
-  router.get('/:saleId', async (req, res) => {
-    const id = pathId.safeParse(req.params.saleId);
-    if (!id.success) return invalid(res);
+  router.get(['/:saleId', '/invoice/:invoiceNo'], async (req, res) => {
+    const target = req.params.saleId === undefined
+      ? reference.safeParse(req.params.invoiceNo) : pathId.safeParse(req.params.saleId);
+    if (!target.success) return invalid(res);
+    const id = typeof target.data === 'number' ? target.data : 0;
+    const invoiceNo = typeof target.data === 'string' ? target.data : '';
     const actor: Employee = res.locals.actor;
     const all = canReadBranch(actor, res.locals.branch);
     const [invoice] = await sql`SELECT invoice_details(id) AS data FROM "Sale"
-      WHERE id=${id.data} AND "branchId"=${res.locals.branch}
+      WHERE (id=${id} OR "invoiceNo"=${invoiceNo}) AND "branchId"=${res.locals.branch}
         AND (${Number(all)}=1 OR "soldById"=${actor.id})`;
     if (!invoice) return res.status(404).json({ error: 'SALE_NOT_FOUND' });
     res.json(invoice);
