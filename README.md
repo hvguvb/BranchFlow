@@ -67,6 +67,14 @@ Open **Stock transfers** to see the receiving codes for local warehouses, incomi
 
 Warehouse managers act only at their assigned branch. Branch managers can monitor local transfers and Operations can switch branches to monitor both sides.
 
+### Purchase orders
+
+Open **Purchases** as the Branch Operations Manager and select the receiving branch. Choose **New purchase order**, a warehouse and a supplier. Add up to 100 different products linked to that supplier. Unit costs start from the product catalog and can be edited for this order in SYP. A new order is an internal record awaiting delivery. It sends nothing to the supplier, changes no stock and posts no payment.
+
+As the Aleppo warehouse manager, open `PO-1001` and compare the delivery against the two ordered quantities before choosing **Receive order**. Only confirm a complete delivery. For a discrepancy, leave it pending and contact Operations. Operations can cancel an open order and enter a corrected one. A full receipt increases available units once and appears in inventory movements. Catalog costs and cash balances stay unchanged.
+
+Branch managers can monitor local orders. Only Operations sees amounts. Search by reference, supplier or warehouse and filter by status. The audit log records creation, receipt and cancellation. The sample Damascus order is `PO-1002`. To enable purchases on a configured database, apply `npm run db:migrate` before restarting the API.
+
 ### Cash sales and invoices
 
 Open **Sales & invoices**. A branch manager or Operations can use **Registers** to record opening cash once and review each register's current SYP balance. Each demo branch has a register ready to use.

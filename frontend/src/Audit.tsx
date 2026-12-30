@@ -11,13 +11,13 @@ const entities = {
   Branch: ['branch', Building2], Employee: ['employee', UserRound], Category: ['category', Package],
   Supplier: ['supplier', Truck], Product: ['name', Package], Warehouse: ['warehouse', Building2],
   Stock: ['auditStock', Boxes], Adjustment: ['auditAdjustment', ClipboardList], Register: ['register', Wallet],
-  Sale: ['auditSale', ReceiptText], ReturnRequest: ['auditReturn', RotateCcw], Transfer: ['auditTransfer', Truck],
+  PurchaseOrder: ['purchases', Truck], Sale: ['auditSale', ReceiptText], ReturnRequest: ['auditReturn', RotateCcw], Transfer: ['auditTransfer', Truck],
 } as const
 const actions = ['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE','TRANSFER_IN',
   'TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED','COUNT','EXPENSE','CLOSE','REQUESTED','INSPECTED',
-  'REFUNDED','DISPATCH','RECEIPT']
+  'REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED']
 const labels: Record<string,string> = {
-  day: 'cashDay', category: 'category', amountSyp: 'expenseSyp',
+  supplier: 'supplier', day: 'cashDay', category: 'category', amountSyp: 'expenseSyp',
   name: 'auditName', sku: 'sku', code: 'code', roles: 'auditRoles', active: 'active', accessReset: 'auditAccess',
   productId: 'name', categoryId: 'category', priceSyp: 'retail', available: 'available', damaged: 'damaged',
   warehouseId: 'warehouse', lowThreshold: 'threshold', recorded: 'recorded', counted: 'counted', reason: 'countReason',

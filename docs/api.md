@@ -255,6 +255,26 @@ A shortfall on any line returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the who
 | Dispatched | 35 | 5 | 2 |
 | Received | 35 | 0 | 7 |
 
+## Purchase orders
+
+Use `/api/branches/:branchId/purchases` with a bearer token. Operations can choose a branch. Branch managers and warehouse managers can read orders in their own branch. Only Operations receives `totalSyp` and `lines[].unitCostSyp`. The supplier name is visible to the receiving team, while contact information is excluded.
+
+| Method | Relative path | Behavior |
+| --- | --- | --- |
+| GET | `/` | Latest 50 orders. Filter by `status=ORDERED\|RECEIVED\|CANCELLED`, `q` for reference, supplier or warehouse, and `beforeId` for older entries. |
+| GET | `/options` | Operations only. Active warehouses in this branch and active product-supplier links with default costs. |
+| POST | `/` | Operations only. Record an internal order with 1 to 100 distinct product lines and an exact SYP unit cost for each. |
+| POST | `/:id/receive` | Warehouse manager at the destination only. Confirm all lines with the original reference. |
+| POST | `/:id/cancel` | Operations only. Cancel a pending order with the original reference. |
+
+Example creation body for Aleppo in the demo
+
+```json
+{"reference":"PO-1020","warehouseId":2,"supplierId":2,"lines":[{"productId":2,"quantity":5,"unitCostSyp":"58000.00"}]}
+```
+
+For receipt or cancellation send `{"reference":"PO-1020"}` using the returned order ID in the path. Do not send quantities again. The initial creation returns 201. Retrying the same reference and payload as the same actor returns the existing order with 200. Conflicting reuse returns 409. Receipt and cancellation lock the same order. Only the original actor can replay the completed transition. Receipt posts a positive PURCHASE movement per line and leaves existing damaged units and alert thresholds intact. Overflow or an inactive product rejects the entire receipt. Neither operation changes cash or catalog costs.
+
 ## Cash sales and invoices
 
 Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts, expenses or closings requires the local accountant role.

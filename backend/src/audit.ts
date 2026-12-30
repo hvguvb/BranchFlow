@@ -8,10 +8,10 @@ const day = z.iso.date().refine(value => !value.startsWith('0000'));
 const filters = z.strictObject({
   branchId: z.union([pathId, z.literal('company')]).optional(),
   entity: z.enum(['Branch','Employee','Category','Supplier','Product','Warehouse','Stock',
-    'Adjustment','Register','Sale','ReturnRequest','Transfer']).optional(),
+    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
-    'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT']).optional(),
+    'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED']).optional(),
   from: day.optional(), to: day.optional(),
   q: z.string().trim().max(120).regex(/^[^\p{Cc}]*$/u).default(''),
   beforeId: pathId.optional(), beforeTime: z.iso.datetime({ offset: true }).optional(),
@@ -43,6 +43,7 @@ function present({ details, ...event }: Event, ops: boolean) {
     Sale: ['invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
     Adjustment: ['warehouseId','productId','recorded','counted','reason','requestedById','requestedAt',
       'reviewedById','reviewedAt','before','after'],
+    PurchaseOrder: ['reference','warehouseId','supplier'],
     Transfer: ['reference','fromBranchId','toBranchId','sourceId','destinationId'],
     ReturnRequest: ['reference','invoiceNo', ...(ops ? ['sellingBranchId','receivingBranchId','warehouseId'] : [])],
   };
@@ -56,7 +57,7 @@ function present({ details, ...event }: Event, ops: boolean) {
   const after = pick(details.after, keys);
   const facts = pick(details, fields[event.entity] ?? []);
   if (event.entity === 'Employee' && details.passwordReset === true && ops) facts.accessReset = true;
-  const lines = ['Transfer','Sale','ReturnRequest'].includes(event.entity) && Array.isArray(details.lines)
+  const lines = ['Transfer','Sale','ReturnRequest','PurchaseOrder'].includes(event.entity) && Array.isArray(details.lines)
     ? details.lines.map(line => pick(line, ['name','sku','saleLineId','quantity','received','condition','refundSyp','totalSyp']))
     : [];
   return { ...event, facts, before, after, lines };
@@ -81,7 +82,7 @@ export function auditRoutes(sql: Sql) {
     const rows = await sql<Event>`
       WITH visible AS (
         SELECT a.*, b.name AS branch, e.name AS actor, e.id AS visible_actor,
-          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register') THEN a.details->>'reference' END AS ref,
+          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder') THEN a.details->>'reference' END AS ref,
           CASE WHEN a.entity IN ('Sale','ReturnRequest') THEN a.details->>'invoiceNo' END AS invoice,
           CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register')
             THEN coalesce(a.details->'after'->>'name',a.details->'before'->>'name',a.details->>'name') END AS subject

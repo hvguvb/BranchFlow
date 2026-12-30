@@ -47,6 +47,7 @@ enum MovementKind {
   DISPATCH
   RECEIPT
   ADJUSTMENT
+  PURCHASE
 }
 
 model Branch {
@@ -63,6 +64,8 @@ model Branch {
 }
 
 model Employee {
+  purchases PurchaseOrder[] @relation("OrderCreator")
+  closedOrders PurchaseOrder[] @relation("OrderCloser")
   id                   Int             @id @default(autoincrement())
   branchId             Int
   email                String          @unique
@@ -112,6 +115,7 @@ model Session {
 }
 
 model Warehouse {
+  purchases PurchaseOrder[]
   id       Int             @id @default(autoincrement())
   branchId Int
   name     String
@@ -150,6 +154,7 @@ model Category {
 }
 
 model Supplier {
+  purchases PurchaseOrder[]
   id         Int               @id @default(autoincrement())
   name       String
   phone      String?
@@ -158,6 +163,7 @@ model Supplier {
 }
 
 model Product {
+  purchases PurchaseLine[]
   id         Int               @id @default(autoincrement())
   sku        String            @unique
   name       String
@@ -374,6 +380,8 @@ model StockMovement {
   saleLineId     Int?
   returnLineId   Int?
   transferLineId Int?
+  purchaseLineId Int? @unique
+  purchaseLine   PurchaseLine? @relation(fields: [purchaseLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   adjustmentId   Int?
   stock          Stock         @relation("StockMovement_stock", fields: [warehouseId, productId], references: [warehouseId, productId], onDelete: Restrict, onUpdate: Restrict)
   actor          Employee      @relation("StockMovement_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -437,4 +445,41 @@ model RegisterClose {
 
   @@unique([registerId, day])
   @@index([branchId, day])
+}
+
+model PurchaseOrder {
+  id           Int @id @default(autoincrement())
+  reference    String @unique
+  branchId     Int
+  warehouseId  Int
+  supplierId   Int
+  supplierName String
+  orderedById  Int
+  orderedAt    DateTime @default(now()) @db.Timestamptz(3)
+  status       String @default("ORDERED")
+  closedById   Int?
+  closedAt     DateTime? @db.Timestamptz(3)
+  warehouse    Warehouse @relation(fields: [warehouseId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderedBy    Employee @relation("OrderCreator", fields: [orderedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedBy     Employee? @relation("OrderCloser", fields: [closedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines        PurchaseLine[]
+
+  @@index([branchId, id])
+  @@index([warehouseId, status])
+}
+
+model PurchaseLine {
+  id          Int @id @default(autoincrement())
+  orderId     Int
+  productId   Int
+  sku         String
+  productName String
+  quantity    Int
+  unitCostSyp Decimal @db.Decimal(18, 2)
+  order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product     Product @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movement    StockMovement?
+
+  @@unique([orderId, productId])
 }

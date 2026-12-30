@@ -64,7 +64,8 @@ export function stockRoutes(sql: Sql) {
         'name',p.name, 'sku',p.sku, 'warehouse',w.name,
         'kind',m.kind, 'delta',m.delta, 'condition',m.condition, 'occurredAt',m."occurredAt",
         'actorId',m."actorId", 'adjustmentId',m."adjustmentId", 'saleLineId',m."saleLineId",
-        'returnLineId',m."returnLineId",'transferLineId',m."transferLineId") AS data
+        'returnLineId',m."returnLineId",'transferLineId',m."transferLineId")
+        || CASE WHEN m."purchaseLineId" IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('purchaseLineId',m."purchaseLineId") END AS data
       FROM "StockMovement" m JOIN "Warehouse" w ON w.id=m."warehouseId"
       JOIN "Product" p ON p.id=m."productId"
       WHERE w."branchId"=${res.locals.branch} AND (${warehouseId}=0 OR w.id=${warehouseId})

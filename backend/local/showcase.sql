@@ -128,6 +128,10 @@ BEGIN
   PERFORM pg_temp.checked(post_expense(5,2,1,'EXP-1003','MAINTENANCE','Printer service',64000,cash_day()));
   PERFORM pg_temp.checked(post_expense(5,2,4,'EXP-1004','TRANSPORT','Delivery to showroom',9500,cash_day()));
   PERFORM pg_temp.checked(post_expense(5,2,1,'EXP-1001','TRANSPORT','Local delivery',15000,cash_day()));
+  PERFORM pg_temp.checked(order_purchase(1,2,2,2,'PO-1001',
+    '[{"productId":2,"quantity":12,"unitCostSyp":"58000"},{"productId":5,"quantity":3,"unitCostSyp":"135000"}]'));
+  PERFORM pg_temp.checked(order_purchase(1,1,1,3,'PO-1002',
+    '[{"productId":3,"quantity":8,"unitCostSyp":"171000"}]'));
   PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;
 COMMIT;
