@@ -20,7 +20,7 @@ UPDATE "Employee" SET name=CASE id WHEN 1 THEN 'Lina Omar' WHEN 2 THEN 'Hala You
   WHEN 3 THEN 'Fadi Ibrahim' WHEN 4 THEN 'Rami Ahmad' WHEN 5 THEN 'Maya Saleh'
   WHEN 6 THEN 'Karim Ali' END WHERE id BETWEEN 1 AND 6;
 
-INSERT INTO "Category" (name) VALUES ('Audio'),('Power'),('Keyboards & mice'),('Storage');
+INSERT INTO "Category" (name) VALUES ('Audio'),('Power'),('Keyboards & mice'),('Data storage');
 INSERT INTO "Supplier" (name) VALUES ('Levant Digital'),('Atlas Audio'),('Barada Computing');
 INSERT INTO "Product" (sku,name,"categoryId","priceSyp","costSyp") VALUES
   ('CHG-20','20W USB-C charger',3,85000,59000),
@@ -117,5 +117,6 @@ BEGIN
   SELECT available INTO observed FROM "Stock" WHERE "warehouseId"=2 AND "productId"=4;
   PERFORM pg_temp.checked(request_adjustment(2,2,2,4,observed+2,'Two units found in the display case','BRANCH_MANAGER',observed));
   PERFORM pg_temp.checked(dispatch_transfer(6,1,2,1,2,'MOVE-101','[{"productId":5,"quantity":3}]'));
+  PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;
 COMMIT;

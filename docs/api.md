@@ -207,6 +207,14 @@ The server takes the recorded quantity from stock. Supply `recorded` as an optio
 
 A duplicate opening, pending count, stale count, second decision or out-of-range result returns 409. If approval would make stock negative, the request stays pending for rejection and a fresh count.
 
+## Audit log
+
+`GET /api/audit` returns `entries` and `hasMore`. Each page holds up to 25 events, newest first. Only branch managers and Operations can read the log. Operations can omit `branchId` for all events, supply a branch ID or use `company` for records without a branch. Branch managers always get their own branch and receive HTTP 403 for a different scope.
+
+Filter with `entity`, `action`, `q` and optional inclusive `from` and `to` dates in YYYY-MM-DD format (Asia/Damascus). For example, `/api/audit?entity=Transfer&action=DISPATCH&q=MOVE-101` finds the demo dispatch. For the next page, retain the filters and send the last entry's `occurredAt` and `id` as URL-encoded `beforeTime` and `beforeId`. Both cursor fields are required together.
+
+Each entry includes the recorded event and record IDs, action, entity, timestamp, branch, visible actor, and selected fields in `facts`, `before`, `after` and `lines`. Branch and actor names reflect current directory names. Branch managers see a null actor name and ID for employees outside their branch. The response omits raw audit JSON, credentials, email addresses, payment references, cost and profit fields.
+
 ## Inventory transfers
 
 Use `/api/branches/:branchId/transfers` with a bearer token. Only warehouse managers can move stock. Use the sender's branch ID for dispatch and the receiver's for confirmation. Warehouse managers and branch managers can read transfers involving their own branch. Operations can read either side across all branches.

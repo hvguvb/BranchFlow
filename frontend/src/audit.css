@@ -1,0 +1,38 @@
+.audit { overflow-wrap: anywhere }
+.audit .toolbar { margin-bottom: 16px }
+.audit .directory-search { max-width: none }
+.audit .filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(158px,100%),1fr)); margin: 0 }
+.audit .filters :is(label,input,select) { min-width: 0; width: 100% }
+.audit .filters select { text-overflow: ellipsis }
+.audit .audit-list { padding: 0; overflow: hidden }
+.audit-event + .audit-event { border-block-start: 1px solid var(--line) }
+.audit-event summary {
+  display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;
+  align-items: center; gap: 16px; padding: 17px 22px; cursor: pointer; font-size: .94rem;
+}
+.audit-event summary::-webkit-details-marker { display: none }
+.audit-event summary:focus-visible { outline-offset: -3px }
+.audit-event summary:hover, .audit-event[open] summary { background: var(--mint) }
+.audit-event[open] summary > svg { transform: rotate(180deg); color: var(--accent) }
+.audit-event summary small, .audit-event time { color: var(--muted); font-size: .82rem; display: block }
+.audit-event summary small { margin-top: 3px }
+.audit-details { padding: 18px 22px; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); font-size: .9rem }
+.audit-details .tags span { background: var(--paper); color: var(--muted) }
+.audit-snapshots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(270px,100%),1fr)) }
+.audit-snapshots strong { display: block; margin-bottom: 8px }
+.audit-facts { background: var(--bg); padding: 14px; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 12px 28px }
+.audit-facts dt { font-size: .8rem; color: var(--muted); margin-bottom: 4px }
+.audit-facts dd { font-weight: 600 }
+@media (max-width: 960px) {
+  .audit-event summary { grid-template-columns: minmax(0,1fr) auto; gap: 9px; padding: 16px }
+  .audit-event summary > svg { grid-area: 1 / 2 }
+  .audit-author, .audit-event time { grid-column: 1 / -1; margin-inline-start: 50px }
+  .audit-author { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
+  .audit-details { padding: 14px }
+}
+@media (max-width: 600px) {
+  .audit .toolbar button { flex: 1 }
+  .audit .filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  .audit .filters label:first-child:nth-last-child(5) { grid-column: 1 / -1 }
+  .audit .filters :is(select,input) { padding-inline: 5px; font-size: .85rem }
+}

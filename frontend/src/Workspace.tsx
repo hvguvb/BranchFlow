@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, Building2, ChartColumn, CircleUserRound, LayoutDashboard, LogOut, Package, ReceiptText, Store, Truck, Users, Warehouse } from 'lucide-react'
+import { Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, Store, Truck, Users, Warehouse } from 'lucide-react'
 import { signOut, type Employee } from './api'
 import { Brand, Loading, Preferences } from './components/common'
 import { returnSteps } from './return-steps'
@@ -14,7 +14,8 @@ const Stock = lazy(() => import('./Stock'))
 const Transfers = lazy(() => import('./Transfers'))
 const Sales = lazy(() => import('./Sales'))
 const Returns = lazy(() => import('./Returns'))
-const icons = { overview: LayoutDashboard, reports: ChartColumn, branches: Building2, staff: Users,
+const Audit = lazy(() => import('./Audit'))
+const icons = { overview: LayoutDashboard, reports: ChartColumn, audit: History, branches: Building2, staff: Users,
   productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, salesDesk: Store, returns: ReceiptText, profile: CircleUserRound }
 type Page = keyof typeof icons
 
@@ -33,6 +34,7 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
   if (managesSales || user.roles.includes('SALES_STAFF') || accountingOnly) pages.push('salesDesk')
   const steps = returnSteps(user.roles)
   if (steps.length) pages.push('returns')
+  if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('audit')
   pages.push('profile')
   const [page, setPage] = useState(pages[0])
   const navigation = useRef<HTMLElement>(null)
@@ -76,6 +78,8 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
         </dl>
       </section> : page === 'overview' || page === 'reports'
         ? <Suspense fallback={<Loading/>}><Reporting ops={ops} overview={page === 'overview'}/></Suspense>
+        : page === 'audit'
+        ? <Suspense fallback={<Loading/>}><Audit ops={ops}/></Suspense>
         : page === 'branches' || page === 'staff'
         ? <Suspense fallback={<Loading/>}><Management key={page} page={page} user={user} onUser={onUser}
           branchId={branchId} showTeam={id => { setBranchId(id); setPage('staff') }}/></Suspense>

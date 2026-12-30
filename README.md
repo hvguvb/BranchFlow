@@ -84,6 +84,12 @@ In **Branch accounts**, accountants can review their own branch's invoices and e
 
 The original branch's sales decrease when the refund is posted. The receiving branch pays the refund and receives the inspected stock. Estimates reflect the original discount. The server calculates the final amount using actual quantities.
 
+### Audit log
+
+Open **Audit log** as a branch manager to see your branch's activity. Operations can review every branch, including archived branches, or choose **Company records** for changes to products, suppliers and categories. Search by an employee's name, record name, invoice or reference. Date filters use Damascus time. Open a row for recorded details, including before and after values when available.
+
+In the demo, sign in as Operations and open the category update from **Data storage** to **Storage**. Search for `MOVE-101` to see the same dispatch recorded at each branch. The Aleppo manager sees only the Aleppo entry. A cross-branch operation can have two entries even though the stock moves once.
+
 ## Dashboard and reports
 
 The [dashboard API](docs/api.md#dashboard-and-reports) compares sales across branches, ranks products by net units sold and shows current register balances and low-stock alerts. Each of its five report types supports English and Arabic CSV and PDF downloads. Run `npm --prefix backend install` to install the local PDF renderer. For Arabic PDFs the host needs an Arabic-capable font such as Arial on Windows or DejaVu Sans on Linux.
