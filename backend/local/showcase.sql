@@ -8,11 +8,13 @@ INSERT INTO "Employee" ("branchId",email,name,"passwordHash")
 SELECT home,username || '@example.com',label,e."passwordHash" FROM "Employee" e CROSS JOIN
   (VALUES (1,'dam-manager','Rana Khalil'),(1,'dam-sales','Anas Saad'),
           (3,'hms-manager','Noor Saleh'),(3,'hms-sales','Omar Nasser'),(3,'hms-warehouse','Samer Ali'),
-          (2,'leila','Leila Ahmad'),(2,'zein','Zein Hasan')) AS people(home,username,label)
+          (2,'leila','Leila Ahmad'),(2,'zein','Zein Hasan'),
+          (1,'dam-accountant','Tala Omar'),(3,'hms-accountant','Ziad Naser')) AS people(home,username,label)
 WHERE e.id=1;
 INSERT INTO "EmployeeRole" ("employeeId",role)
 SELECT id, CASE WHEN email LIKE '%-manager@%' THEN 'BRANCH_MANAGER'
                 WHEN email LIKE '%-warehouse@%' THEN 'WAREHOUSE_MANAGER'
+                WHEN email LIKE '%-accountant@%' THEN 'ACCOUNTANT'
                 WHEN email='zein@example.com' THEN 'EMPLOYEE'
                 ELSE 'SALES_STAFF' END::"Role"
 FROM "Employee" WHERE id>6;
@@ -117,6 +119,14 @@ BEGIN
   SELECT available INTO observed FROM "Stock" WHERE "warehouseId"=2 AND "productId"=4;
   PERFORM pg_temp.checked(request_adjustment(2,2,2,4,observed+2,'Two units found in the display case','BRANCH_MANAGER',observed));
   PERFORM pg_temp.checked(dispatch_transfer(6,1,2,1,2,'MOVE-101','[{"productId":5,"quantity":3}]'));
+  SELECT id INTO actor FROM "Employee" WHERE email='dam-accountant@example.com';
+  PERFORM pg_temp.checked(post_expense(actor,1,2,'EXP-1005','UTILITIES','Electricity bill',86000,cash_day()));
+  PERFORM pg_temp.checked(post_expense(actor,1,2,'EXP-1006','TRANSPORT','Local delivery',26000,cash_day()));
+  SELECT id INTO actor FROM "Employee" WHERE email='hms-accountant@example.com';
+  PERFORM pg_temp.checked(post_expense(actor,3,3,'EXP-1007','RENT','Showroom rent',195000,cash_day()));
+  PERFORM pg_temp.checked(post_expense(5,2,4,'EXP-1002','SUPPLIES','Receipt rolls',28000,cash_day()));
+  PERFORM pg_temp.checked(post_expense(5,2,1,'EXP-1003','MAINTENANCE','Printer service',64000,cash_day()));
+  PERFORM pg_temp.checked(post_expense(5,2,4,'EXP-1004','TRANSPORT','Delivery to showroom',9500,cash_day()));
   PERFORM pg_temp.checked(post_expense(5,2,1,'EXP-1001','TRANSPORT','Local delivery',15000,cash_day()));
   PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;

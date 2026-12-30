@@ -5,7 +5,7 @@ import type { Sql } from './repository.ts';
 import { pathId } from './validation.ts';
 import { csv, describe, pdf, type Report } from './report-export.ts';
 
-const kinds = ['sales', 'branches', 'products', 'low-stock', 'registers'] as const;
+const kinds = ['sales', 'branches', 'expenses', 'products', 'low-stock', 'registers'] as const;
 const date = z.iso.date().refine(day => !day.startsWith('0000'));
 const selection = z.strictObject({
   branchId: pathId.optional(),

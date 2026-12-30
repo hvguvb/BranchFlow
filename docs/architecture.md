@@ -121,6 +121,8 @@ The [reporting migration](../prisma/migrations/202612280004_reporting/migration.
 
 The dashboard reads all sections in one statement. Individual JSON, CSV and PDF reports share the same query and column definitions. Text cells in CSV are quoted and potential spreadsheet formulas are escaped. PDF uses a separate local process and a fixed Typst template. The process receives the authorized table as JSON and never evaluates labels, search terms or record values as template code.
 
+The [expense reporting migration](../prisma/migrations/202612300002_expense_reporting/migration.sql) aggregates payments by branch and category. Branch performance combines sales and cash expenses with UNION ALL before aggregation, so each invoice line and payment contributes exactly once. Only Operations receives profit after recorded expenses. Registers already include these expenses in their balances, and closing variances do not create cash movements.
+
 ## Implementation order
 
 1. Build sign-in, session rotation and shared permissions. Test cross-branch denial and financial field omission with two branches.

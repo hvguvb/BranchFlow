@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDownLeft, ArrowUpRight, ReceiptText, Wallet } from 'lucide-react'
 import { ApiError, request } from '../api'
-import { amount, decimal, hundredths } from '../money'
+import { amount, decimal, expenseCategories, hundredths } from '../money'
 import { Data, Table, number, type Row, type Column } from './data'
 import { Editor } from './editor'
 import { Export } from './export'
@@ -135,7 +135,7 @@ export function Expense({ register, path, close, saved }: CashDialog) {
     <fieldset className="grid gap-4 min-w-0" disabled={!!pending}>
       <label>{t('category')}<select name="category" required defaultValue="">
         <option value="" disabled>—</option>
-        {['RENT','UTILITIES','TRANSPORT','SUPPLIES','MAINTENANCE','OTHER'].map(key =>
+        {expenseCategories.map(key =>
           <option value={key} key={key}>{t('expense_' + key)}</option>)}
       </select></label>
       <label>{t('expenseAmount')}<input name="amount" dir="ltr" inputMode="decimal" required/></label>

@@ -1,16 +1,11 @@
 import express from 'express';
 import { z } from 'zod';
 import { canReconcile, canReviewSales } from './permissions.ts';
-import { csv, describe, pdf, type Report } from './report-export.ts';
+import { categories, csv, describe, pdf, type Report } from './report-export.ts';
 import type { Sql } from './repository.ts';
 import { amount, id, reference } from './validation.ts';
 
 const businessDay = z.iso.date().refine(day => !day.startsWith('0000'));
-const categories = {
-  RENT: ['Rent', 'إيجار'], UTILITIES: ['Utilities', 'خدمات وفواتير'],
-  TRANSPORT: ['Transport', 'نقل'], SUPPLIES: ['Supplies', 'مستلزمات'],
-  MAINTENANCE: ['Maintenance', 'صيانة'], OTHER: ['Other', 'أخرى'],
-};
 const expense = z.strictObject({
   registerId: id, reference, day: businessDay, category: z.enum(Object.keys(categories)),
   note: z.string().trim().min(1).max(240).regex(/^[^\p{Cc}]+$/u),

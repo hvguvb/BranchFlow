@@ -129,3 +129,50 @@ it('validates time ranges and keeps current snapshots independent of historical 
   expect((await read('reports/registers?q=Main')).body.totals.balanceSyp).toBe('9500.00');
   expect((await read('reports/branches?q=missing')).body.totals.profitSyp).toBe('0.00');
 }, 90_000);
+
+it('deducts each expense once per paying branch and limits adjusted profit to Operations', async () => {
+  db.execute(`
+    INSERT INTO "Employee" ("branchId",email,name,"passwordHash")
+      SELECT 1,'finance@example.com','Damascus accountant',"passwordHash" FROM "Employee" WHERE id=1;
+    INSERT INTO "EmployeeRole" ("employeeId",role) VALUES (6,'ACCOUNTANT');
+    INSERT INTO "CashExpense" ("branchId","registerId","actorId",reference,category,note,"amountSyp","paidAt") VALUES
+      (1,2,6,'E-1','RENT','Private memo',1200.10,'2026-01-31T21:00:00Z'),
+      (1,2,6,'E-2','TRANSPORT','Delivery',50.25,'2026-02-28T20:59:59Z'),
+      (2,1,5,'E-3','TRANSPORT','Van',24.50,'2026-02-01T10:00:00Z'),
+      (2,1,5,'E-4','TRANSPORT','Delivery',15,'2026-02-05T10:00:00Z'),
+      (2,1,5,'E-5','OTHER','Next month',40,'2026-02-28T21:00:00Z');`);
+  const { body } = await read('dashboard?month=2026-02').expect(200);
+  expect(body.expenses.totals).toEqual({ expenseCount: 4, expenseSyp: '1289.85' });
+  expect(body.branches.totals).toMatchObject({
+    netSalesSyp: '8500.00', profitSyp: '3500.00', expenseSyp: '1289.85', profitAfterExpensesSyp: '2210.15',
+  });
+  expect(body.branches.rows).toMatchObject([
+    { code: 'DAM', expenseSyp: '1250.35', profitAfterExpensesSyp: '2249.65' },
+    { code: 'ALP', expenseSyp: '39.50', profitAfterExpensesSyp: '-39.50' },
+  ]);
+  expect(body.sales.totals.profitSyp).toBe('3500.00');
+  const path = 'reports/expenses?month=2026-02';
+  const local = (await read(path + '&lang=ar','manager').expect(200)).body;
+  expect(local.rows).toMatchObject([{ code: 'ALP', categoryLabel: 'نقل', expenseCount: 2, expenseSyp: '39.50' }]);
+  expect(local.branch).toBe('Aleppo');
+  expect(JSON.stringify(local.rows)).not.toMatch(/Damascus|Private memo|Van|profit|cost/i);
+  expect(local.totals).toEqual({ expenseCount: 2, expenseSyp: '39.50' });
+  const own = (await read('reports/branches?month=2026-02','manager').expect(200)).body;
+  expect(own.totals.expenseSyp).toBe('39.50');
+  expect(JSON.stringify(own)).not.toMatch(privateFields);
+  expect((await read('reports/branches?month=2026-02&format=csv','manager')).text).not.toMatch(privateFields);
+  const filtered = (await read(path + '&q=transport&lang=ar&format=csv').expect(200)).text;
+  expect(filtered).toContain('نقل');
+  expect(filtered).toContain('89.75');
+  expect(filtered).not.toContain('1200.10');
+  expect((await read('reports/expenses?day=2026-03-01')).body.totals.expenseSyp).toBe('40.00');
+  expect((await read(path + '&branchId=1&q=other')).body.totals.expenseSyp).toBe('0.00');
+  for (const format of ['json','csv','pdf']) {
+    await read(path + '&branchId=1&format=' + format,'manager').expect(403);
+    await read(path + '&format=' + format,'accountant').expect(403);
+  }
+  for (const kind of ['branches','expenses']) {
+    const pdf = await read('reports/' + kind + '?month=2026-02&format=pdf&lang=ar').expect(200);
+    expect(pdf.body.subarray(0,5).toString()).toBe('%PDF-');
+  }
+}, 120_000);

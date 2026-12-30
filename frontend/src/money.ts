@@ -1,5 +1,7 @@
 import { ApiError } from './api'
 
+export const expenseCategories = ['RENT','UTILITIES','TRANSPORT','SUPPLIES','MAINTENANCE','OTHER'] as const
+
 export const digits = (value: string) => value.replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) % 16))
 
 // Normalize the typed decimal as text to preserve NUMERIC(18,2) precision.

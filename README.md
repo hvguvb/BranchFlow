@@ -25,7 +25,13 @@ To run the two processes separately, start the API and matching web command in s
 
 The configured app requires a real account. Only the disposable API supports the role picker. Keep it on loopback and use fictional data. Register balances and low-stock alerts always show the current snapshot.
 
-Managers can explore five reports and download CSV or PDF files. Only Operations can switch branches and see profit. Warehouse managers can count inventory at their own branch. Sales staff can issue cash invoices and accountants can view approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
+Managers can explore six reports and download CSV or PDF files. Only Operations can switch branches and see profit. Warehouse managers can count inventory at their own branch. Sales staff can issue cash invoices and accountants can view approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
+
+### Monthly expenses and branch performance
+
+Managers can review monthly spending by category on **Overview**. In **Reports → Expenses**, choose a month and category, then export the filtered table to CSV or PDF. The demo has seven payments across three branches totalling 423,500 SYP. Select Aleppo and Transport to see its two payments totalling 24,500 SYP.
+
+Branch managers see only their own branch. Operations can compare branches and see **Profit after recorded expenses** in Overview and the Branch performance report. This equals gross profit less expenses paid from branch registers in the selected period. It covers only recorded cash expenses. It leaves product profit and gross profit unchanged.
 
 ### Branches and employees
 
@@ -90,7 +96,7 @@ In **Branch accounts → Registers**, the branch accountant can use **Add expens
 
 **Close register** compares counted cash with the book balance, requires a reason for a difference and asks for confirmation. Closing stops new sales, refunds, expenses and counts for that register until midnight in Damascus. Refresh to see newly available registers. The balance carries forward without silently writing off a discrepancy. Managers and accountants can choose a day under **Cash activity** to review closed registers, amounts and explanations. The audit log records both expenses and closings.
 
-For an existing development database, run `npm run db:migrate` before restarting the API to apply the cash migration. The demo applies it automatically to a disposable database.
+For an existing development database, run `npm run db:migrate` before restarting the API to apply the cash and reporting migrations. The demo applies it automatically to a disposable database.
 
 ### Audit log
 
@@ -119,7 +125,7 @@ The demo prints a temporary password for six sample accounts. Open [the local AP
 
 Once the [database](#create-a-local-development-database) and [first manager](docs/api.md#local-setup) are set up, run `npm run api:start` from the project root. Open [the persistent API](http://127.0.0.1:4000/) to check its status. Use the account created during setup. The demo accounts and sample inventory live in a separate database.
 
-For a dedicated local PostgreSQL cluster, setting `BRANCHFLOW_PGDATA` in the root `.env` to its absolute data directory lets this command start PostgreSQL automatically. Set `PG_BIN` to the matching PostgreSQL bin directory if needed. Use `npm run db:start` to run PostgreSQL alone before migrations or a pgAdmin session. To stop both, press Ctrl+C in the API terminal and run `npm run db:stop`. The database retains its data.
+For a dedicated local PostgreSQL cluster, setting `BRANCHFLOW_PGDATA` in the root `.env` to its absolute data directory lets both `npm run api:start` and `npm run db:migrate` start PostgreSQL automatically if it is stopped. Set `PG_BIN` to the matching PostgreSQL bin directory if needed. Use `npm run db:start` to run PostgreSQL alone for a pgAdmin session. To stop both, press Ctrl+C in the API terminal and run `npm run db:stop`. The database retains its data.
 
 Leave `BRANCHFLOW_PGDATA` unset for Docker, Windows services and shared servers. Manage those databases separately. Keep the PostgreSQL data directory outside the repository and cloud-synced folders.
 

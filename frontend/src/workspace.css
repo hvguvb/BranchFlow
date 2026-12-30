@@ -68,3 +68,13 @@
   .workspace nav button { flex-direction: column; font-size: .8rem; padding: 6px 8px }
   .workspace main { padding: 18px 14px }
 }
+
+.spending { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.6fr); gap: 28px }
+.spending .metric { margin: 6px 0 2px }
+.spending-result { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px }
+.spending-result strong { display: block; font-size: 1.24rem; color: var(--accent) }
+.spending-result .shortfall { color: var(--danger) }
+.spending strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.expense-track { background: var(--mint); border-radius: 6px }
+.expense-track div { height: 7px; background: var(--accent); border-radius: inherit; min-width: 2px }
+@media (max-width: 720px) { .spending { grid-template-columns: minmax(0,1fr); gap: 18px } }

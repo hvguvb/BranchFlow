@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Wallet, TrendingUp, PackageCheck, CircleAlert, Banknote } from 'lucide-react'
+import { decimal, expenseCategories } from './money'
 import { Export } from './components/export'
 import { Data, Empty, Table, number, type Row, type Column } from './components/data'
 
-const kinds = ['sales','branches','products','registers','low-stock']
+const kinds = ['sales','branches','expenses','products','registers','low-stock']
 type Report = { rows: Row[]; totals: Row; columns: Column[]; title: string; branch: string | null }
 type Dashboard = Record<string, Report>
 type Branch = { id: number; name: string }
@@ -39,6 +40,41 @@ function DailyChart({ rows, month }: { rows: Row[]; month: string }) {
   </div>
 }
 
+function Spending({ expenses, adjusted }: { expenses: Report; adjusted?: string | number }) {
+  const { t } = useTranslation()
+  // Group across branches without losing hundredths on large balances.
+  const sums = new Map<string, bigint>()
+  for (const row of expenses.rows) {
+    const key = String(row.categoryLabel)
+    sums.set(key, (sums.get(key) ?? 0n) + BigInt(String(row.expenseSyp).replace('.', '')))
+  }
+  const categories = [...sums].sort((a,b) => a[1] > b[1] ? -1 : a[1] < b[1] ? 1 : 0)
+  const total = BigInt(String(expenses.totals.expenseSyp).replace('.', ''))
+  return <section className="panel spending" aria-label={t('monthlyExpenses')}>
+    <div>
+      <h2>{t('monthlyExpenses')}</h2>
+      <strong className="metric"><bdi>{number(expenses.totals.expenseSyp)}</bdi> <small>{t('amount')}</small></strong>
+      <div className="muted text-sm">{t('expensePayments')} · {number(expenses.totals.expenseCount)}</div>
+      {adjusted != null && <div className="spending-result">
+        <div className="text-sm muted">{t('adjustedProfit')}</div>
+        <strong className={String(adjusted).startsWith('-') ? 'shortfall' : ''}>
+          <bdi>{number(adjusted)}</bdi> {t('amount')}
+        </strong>
+      </div>}
+    </div>
+    {categories.length ? <ul className="grid gap-3 content-center">
+      {categories.map(([label, amount]) => <li key={label}>
+        <div className="flex flex-wrap justify-between gap-2 text-sm mb-1">
+          <span>{label}</span><strong><bdi>{number(decimal(amount))}</bdi> {t('amount')}</strong>
+        </div>
+        <div className="expense-track" aria-hidden="true">
+          <div style={{ width: Number(amount * 10000n / total) / 100 + '%' }}/>
+        </div>
+      </li>)}
+    </ul> : <p className="muted self-center text-sm">{t('noExpenses')}</p>}
+  </section>
+}
+
 function Overview({ data, ops, month }: { data: Dashboard; ops: boolean; month: string }) {
   const { t } = useTranslation()
   const totals = data.sales.totals
@@ -67,6 +103,8 @@ function Overview({ data, ops, month }: { data: Dashboard; ops: boolean; month: 
           </li>)}</ol> : <Empty/>}
       </section>
     </div>
+    {data.expenses && <Spending expenses={data.expenses}
+      adjusted={ops ? data.branches.totals.profitAfterExpensesSyp : undefined}/>}
     <section className="panel">
       <h2>{t('today')}</h2>
       <div className="flex flex-wrap gap-x-10 gap-y-3 mt-4">
@@ -81,9 +119,11 @@ export default function Reporting({ ops, overview }: { ops: boolean; overview: b
   const { t, i18n } = useTranslation()
   const [month, setMonth] = useState(currentMonth)
   const [branch, setBranch] = useState('')
+  const [category, setCategory] = useState('')
   const [kind, setKind] = useState('sales')
   const live = !overview && (kind === 'registers' || kind === 'low-stock')
   const params = new URLSearchParams({ lang: i18n.language })
+  if (!overview && kind === 'expenses' && category) params.set('q', category)
   if (!live) params.set('month', month)
   if (ops && branch) params.set('branchId', branch)
   const path = (overview ? 'dashboard' : 'reports/' + kind) + '?' + params
@@ -100,6 +140,12 @@ export default function Reporting({ ops, overview }: { ops: boolean; overview: b
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </label>}</Data>}
+      {!overview && kind === 'expenses' && <label>{t('category')}
+        <select value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">{t('allCategories')}</option>
+          {expenseCategories.map(key => <option key={key} value={key}>{t('expense_' + key)}</option>)}
+        </select>
+      </label>}
       {live ? <span className="muted py-2">{t('live')}</span> :
         <label>{t('month')}<input type="month" min="0001-01" max="9999-12" value={month}
           onChange={e => { if (e.target.value && e.target.validity.valid) setMonth(e.target.value) }}/></label>}
@@ -109,7 +155,7 @@ export default function Reporting({ ops, overview }: { ops: boolean; overview: b
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h2>{report.title}</h2><Export path={path} name={kind + '-' + i18n.language}/>
         </div>
-        <Table columns={report.columns} rows={report.rows} totals={report.totals}/>
+        <Table key={path} columns={report.columns} rows={report.rows} totals={report.totals}/>
       </section>}</Data>}
   </>
 }

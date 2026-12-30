@@ -1,8 +1,15 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+export const categories = {
+  RENT: ['Rent', 'إيجار'], UTILITIES: ['Utilities', 'خدمات وفواتير'],
+  TRANSPORT: ['Transport', 'نقل'], SUPPLIES: ['Supplies', 'مستلزمات'],
+  MAINTENANCE: ['Maintenance', 'صيانة'], OTHER: ['Other', 'أخرى'],
+} as const;
+
 const titles = {
   cash: ['Daily cash movements', 'حركة الصناديق اليومية'],
+  expenses: ['Expenses by branch and category', 'المصاريف حسب الفرع والتصنيف'],
   sales: ['Sales over time', 'المبيعات حسب الفترة'],
   branches: ['Branch performance', 'أداء الفروع'],
   products: ['Product performance', 'مبيعات المنتجات'],
@@ -10,6 +17,8 @@ const titles = {
   registers: ['Cash registers', 'أرصدة الصناديق'],
 };
 const labels = {
+  expenseCount: ['Payments','عدد الدفعات'], categoryLabel: ['Category','التصنيف'],
+  profitAfterExpensesSyp: ['Profit after recorded expenses','الربح بعد المصاريف المسجّلة'],
   time: ['Time', 'الوقت'], reference: ['Invoice / payment', 'الفاتورة أو رقم الصرف'],
   cashInSyp: ['Receipts', 'المقبوضات'], cashOutSyp: ['Refunds paid', 'المرتجعات المصروفة'],
   expenseSyp: ['Expenses','المصاريف'], description: ['Description','البيان'],
@@ -32,14 +41,19 @@ export type Report = {
 };
 const dimensions: Record<Report['report'], Key[]> = {
   cash: ['time','register','reference','description'],
+  expenses: ['code','branch','categoryLabel'],
   sales: ['period'], branches: ['code','branch'], products: ['sku','product'],
   'low-stock': ['branch','warehouse','sku','product'], registers: ['branch','register'],
 };
-const measures: Key[] = ['cashInSyp','cashOutSyp','expenseSyp','netCashSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
-  'refundSyp','netSalesSyp','netCostSyp','profitSyp','available','lowThreshold','openingSyp','balanceSyp'];
+const measures: Key[] = ['cashInSyp','cashOutSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
+  'refundSyp','netSalesSyp','netCostSyp','profitSyp','expenseCount','expenseSyp','netCashSyp','profitAfterExpensesSyp',
+  'available','lowThreshold','openingSyp','balanceSyp'];
 
 export function describe(data: Report, lang: 'en' | 'ar') {
   const index = lang === 'ar' ? 1 : 0;
+  if (data.report === 'expenses') {
+    for (const row of data.rows) row.categoryLabel = categories[row.category as keyof typeof categories][index];
+  }
   // Database totals are already authorized. An omitted metric gets no column,
   // including for empty reports where there is no first row to inspect.
   const keys = [...dimensions[data.report], ...measures.filter(key => Object.hasOwn(data.totals,key))];
@@ -77,7 +91,14 @@ function pdfData(report: Table) {
   const scope = report.branch ?? (ar ? 'كل الفروع' : 'All branches');
   const filters = [scope, report.from ? report.from + ' – ' + report.to : (ar ? 'الأرصدة الحالية' : 'Current snapshot')];
   if (report.groupBy) filters.push(report.groupBy === 'month' ? (ar ? 'شهري' : 'Monthly') : (ar ? 'يومي' : 'Daily'));
-  if (report.q) filters.push((ar ? 'بحث عن ' : 'Search for ') + report.q);
+  if (report.q) {
+    const category = report.q.toUpperCase() as keyof typeof categories;
+    if (report.report === 'expenses' && Object.hasOwn(categories, category)) {
+      filters.push(categories[category][ar ? 1 : 0]);
+    } else {
+      filters.push((ar ? 'بحث عن ' : 'Search for ') + report.q);
+    }
+  }
   const display = (values: string[]) => values.map((value,i) => {
     // Offer line breaks between thousands groups and inside unusually long
     // identifiers. Keep the exact digits in narrow landscape report columns.
