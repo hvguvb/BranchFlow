@@ -28,7 +28,7 @@ const handlers = {
 const statusCodes = {
   FORBIDDEN: 403, INVALID_REQUEST: 400, INVALID_INSPECTION: 400, NOTHING_RECEIVED: 409,
   RETURN_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404, INVOICE_LINE_NOT_FOUND: 404,
-  WAREHOUSE_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, RETURN_CONFLICT: 409,
+  WAREHOUSE_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, REGISTER_CLOSED: 409, RETURN_CONFLICT: 409,
   RETURN_STATE_CONFLICT: 409, RETURN_QUANTITY_EXCEEDED: 409, PAYMENT_CONFLICT: 409,
   PRODUCT_ARCHIVED: 409, STOCK_OUT_OF_RANGE: 409, REFUND_OUT_OF_RANGE: 409,
 };
@@ -74,7 +74,7 @@ export function returnRoutes(sql: Sql) {
   });
   router.get('/registers', requireRole('ACCOUNTANT'), async (_req, res) => {
     res.json(await sql`SELECT jsonb_build_object('id',id,'name',name) AS data FROM "Register"
-      WHERE "branchId"=${res.locals.home} ORDER BY id`);
+      WHERE "branchId"=${res.locals.home} AND NOT register_closed(id) ORDER BY id`);
   });
   router.get('/lookup', requireRole('SALES_STAFF'), async (req, res) => {
     const parsed = lookup.safeParse(req.query);

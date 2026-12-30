@@ -11,7 +11,7 @@ const filters = z.strictObject({
     'Adjustment','Register','Sale','ReturnRequest','Transfer']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
-    'COUNT','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT']).optional(),
+    'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT']).optional(),
   from: day.optional(), to: day.optional(),
   q: z.string().trim().max(120).regex(/^[^\p{Cc}]*$/u).default(''),
   beforeId: pathId.optional(), beforeTime: z.iso.datetime({ offset: true }).optional(),
@@ -39,7 +39,7 @@ function pick(value: unknown, keys: string[]) {
 
 function present({ details, ...event }: Event, ops: boolean) {
   const fields: Record<string, string[]> = {
-    Register: ['name','openingSyp','expectedSyp','countedSyp','differenceSyp','note'],
+    Register: ['reference','amountSyp','category','day','name','openingSyp','expectedSyp','countedSyp','differenceSyp','note'],
     Sale: ['invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
     Adjustment: ['warehouseId','productId','recorded','counted','reason','requestedById','requestedAt',
       'reviewedById','reviewedAt','before','after'],
@@ -81,7 +81,7 @@ export function auditRoutes(sql: Sql) {
     const rows = await sql<Event>`
       WITH visible AS (
         SELECT a.*, b.name AS branch, e.name AS actor, e.id AS visible_actor,
-          CASE WHEN a.entity IN ('ReturnRequest','Transfer') THEN a.details->>'reference' END AS ref,
+          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register') THEN a.details->>'reference' END AS ref,
           CASE WHEN a.entity IN ('Sale','ReturnRequest') THEN a.details->>'invoiceNo' END AS invoice,
           CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register')
             THEN coalesce(a.details->'after'->>'name',a.details->'before'->>'name',a.details->>'name') END AS subject

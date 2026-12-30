@@ -79,6 +79,8 @@ model Employee {
   inspections          ReturnRequest[] @relation("ReturnRequest_inspectedBy")
   returnsReviewed      ReturnRequest[] @relation("ReturnRequest_reviewedBy")
   refunds              Refund[]        @relation("Refund_issuedBy")
+  expenses CashExpense[]
+  closings RegisterClose[]
   dispatches           Transfer[]      @relation("Transfer_dispatchedBy")
   receipts             Transfer[]      @relation("Transfer_receivedBy")
   adjustmentsRequested Adjustment[]    @relation("Adjustment_requestedBy")
@@ -133,6 +135,8 @@ model Register {
   branch     Branch   @relation("Register_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   sales      Sale[]   @relation("Sale_register")
   refunds    Refund[] @relation("Refund_register")
+  expenses CashExpense[]
+  closings RegisterClose[]
 
   @@unique([branchId, name])
   @@unique([id, branchId])
@@ -399,4 +403,38 @@ model AuditEvent {
 
   @@index([branchId, occurredAt])
   @@index([entity, entityId])
+}
+
+model CashExpense {
+  id         Int @id @default(autoincrement())
+  branchId   Int
+  registerId Int
+  actorId    Int
+  reference  String @unique
+  category   String
+  note       String
+  amountSyp  Decimal @db.Decimal(18, 2)
+  paidAt     DateTime @default(now()) @db.Timestamptz(3)
+  register   Register @relation(fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  actor      Employee @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([branchId, paidAt])
+  @@index([registerId])
+}
+
+model RegisterClose {
+  id          Int @id @default(autoincrement())
+  branchId    Int
+  registerId  Int
+  actorId     Int
+  day         DateTime @db.Date
+  expectedSyp Decimal @db.Decimal(42, 2)
+  countedSyp  Decimal @db.Decimal(18, 2)
+  note        String
+  closedAt    DateTime @default(now()) @db.Timestamptz(3)
+  register    Register @relation(fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  actor       Employee @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([registerId, day])
+  @@index([branchId, day])
 }

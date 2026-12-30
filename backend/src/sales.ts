@@ -16,7 +16,7 @@ const checkout = z.strictObject({
 });
 const history = z.strictObject({ invoiceNo: reference.optional(), beforeId: pathId.optional() });
 const statusCodes = {
-  FORBIDDEN: 403, BRANCH_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, WAREHOUSE_NOT_FOUND: 404,
+  FORBIDDEN: 403, BRANCH_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, REGISTER_CLOSED: 409, WAREHOUSE_NOT_FOUND: 404,
   PRODUCT_NOT_FOUND: 404, INVALID_REQUEST: 400, INVALID_DISCOUNT: 400,
   INVOICE_CONFLICT: 409, REGISTER_EXISTS: 409, INSUFFICIENT_STOCK: 409, PRICE_CHANGED: 409,
 };
@@ -45,9 +45,10 @@ export function salesRoutes(sql: Sql) {
     const home: number = res.locals.branch;
     if (!canReviewSales(res.locals.actor, home)) return forbidden(res);
     res.json(await sql`SELECT jsonb_strip_nulls(jsonb_build_object('id',r.id,'branchId',r."branchId",'name',r.name,
+      'closedToday',nullif(register_closed(r.id),false),
       'openingSyp',r."openingSyp"::text,'balanceSyp',r."balanceSyp"::text,'lastCount',(
         SELECT a.details || jsonb_build_object('at',a."occurredAt",'actorId',a."actorId")
-        FROM "AuditEvent" a WHERE a.entity='Register' AND a.action='COUNT' AND a."entityId"=r.id
+        FROM "AuditEvent" a WHERE a.entity='Register' AND a.action IN ('COUNT','CLOSE') AND a."entityId"=r.id
           AND a."branchId"=r."branchId" ORDER BY a.id DESC LIMIT 1
       ))) AS data FROM "RegisterBalance" r WHERE r."branchId"=${home} ORDER BY r.id`);
   });
@@ -69,7 +70,7 @@ export function salesRoutes(sql: Sql) {
     const home: number = res.locals.branch;
     if (!canSell(res.locals.actor, home)) return forbidden(res);
     const registers = await sql`SELECT jsonb_build_object('id',id,'name',name) AS data
-      FROM "Register" WHERE "branchId"=${home} ORDER BY id`;
+      FROM "Register" WHERE "branchId"=${home} AND NOT register_closed(id) ORDER BY id`;
     const products = await sql`SELECT jsonb_build_object('warehouseId',w.id,'warehouse',w.name,
       'productId',p.id,'sku',p.sku,'name',p.name,'priceSyp',p."priceSyp"::text) AS data
       FROM "Stock" s JOIN "Warehouse" w ON w.id=s."warehouseId"

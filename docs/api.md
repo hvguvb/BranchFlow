@@ -257,19 +257,25 @@ A shortfall on any line returns HTTP 409 `INSUFFICIENT_STOCK` and leaves the who
 
 ## Cash sales and invoices
 
-Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts requires the local accountant role.
+Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts, expenses or closings requires the local accountant role.
 
 | Method | Relative path | Access and behavior |
 | --- | --- | --- |
 | POST | `/registers` | Managers create a register with `{"name":"Main","openingSyp":"10000.00"}`. Opening cash defaults to zero. Names are unique per branch. |
-| GET | `/registers` | Managers and accountants see opening and current SYP balances and the latest cash count, if any. |
-| GET | `/cash?day=2026-01-01` | Managers and accountants see receipts after discounts, paid refunds and net cash flow by Damascus day. Supports `lang=en\|ar` and `format=json\|csv\|pdf`. |
+| GET | `/registers` | Managers and accountants see opening and current SYP balances and the latest cash count, if any. Closed registers include `closedToday: true`. |
+| GET | `/cash?day=2026-01-01` | Managers and accountants see receipts after discounts, paid refunds, expenses and net cash flow by Damascus day. JSON includes `closings` with expected and counted cash, variance, actor, time and note. Supports `lang=en\|ar` and `format=json\|csv\|pdf`. |
 | POST | `/cash/counts` | Local accountants record a physical count, e.g. `{"registerId":1,"expectedSyp":"1000.00","countedSyp":"995.50","note":"Missing change"}`. A difference requires a note. A changed balance returns 409. Counts are audit records and leave cash balances unchanged. |
+| POST | `/cash/expenses` | Local accountant only. Example body `{"registerId":1,"day":"2026-12-30","reference":"EXP-152","amountSyp":"125.50","category":"TRANSPORT","note":"Courier receipt 152"}`. Use today's Damascus date. |
+| POST | `/cash/closings` | Local accountant only. Send the count fields plus today's Damascus `day` as YYYY-MM-DD. Records a final count and closes that register until the next Damascus day. |
 | GET | `/checkout` | Sales staff and Operations see register choices and available products by warehouse with selling prices. |
 | POST | `/` | Sales staff and Operations issue a completed cash invoice. Only Operations can grant a nonzero discount. |
 | GET | `/` | Managers and accountants see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
 | GET | `/:saleId` | Managers and accountants can read branch receipts. Sales staff can reprint receipts they issued. |
 | GET | `/invoice/:invoiceNo` | Look up one exact invoice number with the same branch and seller checks as lookup by ID. |
+
+Expense categories are `RENT`, `UTILITIES`, `TRANSPORT`, `SUPPLIES`, `MAINTENANCE` and `OTHER`. Amounts must be positive and cannot exceed available cash. Reuse the same reference and body after a lost response. An identical expense or closing returns 200 on retry, and the original write returns 201. Conflicting references, changed balances, stale days, insufficient cash and new postings to a closed register return 409. An existing invoice or refund can still be retrieved by retrying the original request.
+
+A closing preserves the recorded balance and freezes new cash movements on that register for the remainder of the day. The checkout and refund selectors omit closed registers. The daily movement exports separate expenses from refunds. Net cash flow is receipts less refunds and expenses. A closing is a snapshot and contributes no movement.
 
 ### Try checkout in the demo
 

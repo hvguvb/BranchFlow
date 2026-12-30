@@ -10,14 +10,16 @@ import { Editor } from './components/editor'
 import type { Branch } from './components/management-dialog'
 import { Receipt, SoldAt, type Invoice, type Sale } from './components/receipt'
 import { Checkout, type Options } from './components/checkout'
-import { Cashbook, CashCount, LastCount, type Register } from './components/cash'
+import { Cashbook, CashCount, Expense, LastCount, type Register } from './components/cash'
 import './inventory-setup.css'
 import './sales.css'
 
 function Registers({ path, manager, accountant }: { path: string; manager: boolean; accountant: boolean }) {
   const { t } = useTranslation()
   const [creating, create] = useState(false)
-  const [counting, count] = useState<Register>()
+  const [action, choose] = useState<{ register: Register; mode: 'expense' | 'count' | 'close' }>()
+  const dismiss = () => choose(undefined)
+  const saved = () => { dismiss(); refresh(n => n + 1) }
   const [revision, refresh] = useState(0)
   async function save(form: FormData) {
     const name = String(form.get('name')).trim()
@@ -32,23 +34,30 @@ function Registers({ path, manager, accountant }: { path: string; manager: boole
       <h2>{t('registers')}</h2>
       {manager && <Button onClick={() => create(true)}><Plus size={18}/>{t('openRegister')}</Button>}
     </div>
-    {!!revision && !creating && !counting && <Saved/>}
+    {!!revision && !creating && !action && <Saved/>}
     <Data<Register[]> key={revision} path={path + '/registers'}>{rows => !rows.length ? <Empty/> :
       <table className="catalog-table">
         <thead><tr><th>{t('register')}</th><th className="text-end">{t('openingCash')}</th>
           <th className="text-end">{t('currentCash')}</th><th>{t('lastCashCount')}</th>
           {accountant && <th>{t('actions')}</th>}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}>
-          <td><strong><bdi>{row.name}</bdi></strong> <span className="muted">#{row.id}</span></td>
+          <td><strong><bdi>{row.name}</bdi></strong> <span className="muted">#{row.id}</span>
+            <div className="text-sm muted">{t(row.closedToday ? 'closedToday' : 'registerActive')}</div></td>
           <td data-field={t('openingCash')} className="text-end"><bdi>{number(row.openingSyp)}</bdi></td>
           <td data-field={t('currentCash')} className="text-end"><strong><bdi>{number(row.balanceSyp)}</bdi></strong></td>
           <td data-field={t('lastCashCount')}>{row.lastCount ? <LastCount count={row.lastCount}/> : '—'}</td>
-          {accountant && <td><Button variant="outline" onClick={() => count(row)}>{t('reconcile')}</Button></td>}
+          {accountant && <td>{!row.closedToday && <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => choose({ register: row, mode: 'expense' })}>{t('addExpense')}</Button>
+            <Button variant="outline" onClick={() => choose({ register: row, mode: 'count' })}>{t('reconcile')}</Button>
+            <Button variant="outline" onClick={() => choose({ register: row, mode: 'close' })}>{t('closeRegister')}</Button>
+          </div>}</td>}
         </tr>)}</tbody>
       </table>}
     </Data>
-    {counting && <CashCount register={counting} path={path + '/cash/counts'} close={() => count(undefined)}
-      saved={() => { count(undefined); refresh(revision + 1) }}/>}
+    {action && (action.mode === 'expense'
+      ? <Expense register={action.register} path={path + '/cash/expenses'} close={dismiss} saved={saved}/>
+      : <CashCount register={action.register} closing={action.mode === 'close'}
+          path={path + (action.mode === 'close' ? '/cash/closings' : '/cash/counts')} close={dismiss} saved={saved}/>)}
     {creating && <Editor title="openRegister" submit="openRegister" close={() => create(false)} save={save}>
       <label>{t('registerName')}<input name="name" required maxLength={120} dir="auto"/></label>
       <label>{t('openingCash')}<input name="openingSyp" required defaultValue="0" inputMode="decimal" dir="ltr"/></label>

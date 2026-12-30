@@ -12,6 +12,7 @@ const titles = {
 const labels = {
   time: ['Time', 'الوقت'], reference: ['Invoice / payment', 'الفاتورة أو رقم الصرف'],
   cashInSyp: ['Receipts', 'المقبوضات'], cashOutSyp: ['Refunds paid', 'المرتجعات المصروفة'],
+  expenseSyp: ['Expenses','المصاريف'], description: ['Description','البيان'],
   netCashSyp: ['Net cash flow', 'صافي الحركة'],
   period: ['Period','الفترة'], code: ['Code','الرمز'], branch: ['Branch','الفرع'],
   product: ['Product','المنتج'], sku: ['SKU','رمز المنتج'], warehouse: ['Warehouse','المستودع'],
@@ -30,11 +31,11 @@ export type Report = {
   groupBy?: 'day' | 'month'; rows: Row[]; totals: Row;
 };
 const dimensions: Record<Report['report'], Key[]> = {
-  cash: ['time','register','reference'],
+  cash: ['time','register','reference','description'],
   sales: ['period'], branches: ['code','branch'], products: ['sku','product'],
   'low-stock': ['branch','warehouse','sku','product'], registers: ['branch','register'],
 };
-const measures: Key[] = ['cashInSyp','cashOutSyp','netCashSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
+const measures: Key[] = ['cashInSyp','cashOutSyp','expenseSyp','netCashSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
   'refundSyp','netSalesSyp','netCostSyp','profitSyp','available','lowThreshold','openingSyp','balanceSyp'];
 
 export function describe(data: Report, lang: 'en' | 'ar') {

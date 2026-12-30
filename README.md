@@ -84,6 +84,14 @@ In **Branch accounts**, accountants can review their own branch's invoices and e
 
 The original branch's sales decrease when the refund is posted. The receiving branch pays the refund and receives the inspected stock. Estimates reflect the original discount. The server calculates the final amount using actual quantities.
 
+### Expenses and end-of-day closing
+
+In **Branch accounts → Registers**, the branch accountant can use **Add expense** to record a category, receipt description and positive SYP amount. Check **Cash activity** for its reference. The demo includes delivery expense `EXP-1001`. Expenses reduce cash on hand and daily net cash flow. Gross profit on sales is unchanged.
+
+**Close register** compares counted cash with the book balance, requires a reason for a difference and asks for confirmation. Closing stops new sales, refunds, expenses and counts for that register until midnight in Damascus. Refresh to see newly available registers. The balance carries forward without silently writing off a discrepancy. Managers and accountants can choose a day under **Cash activity** to review closed registers, amounts and explanations. The audit log records both expenses and closings.
+
+For an existing development database, run `npm run db:migrate` before restarting the API to apply the cash migration. The demo applies it automatically to a disposable database.
+
 ### Audit log
 
 Open **Audit log** as a branch manager to see your branch's activity. Operations can review every branch, including archived branches, or choose **Company records** for changes to products, suppliers and categories. Search by an employee's name, record name, invoice or reference. Date filters use Damascus time. Open a row for recorded details, including before and after values when available.

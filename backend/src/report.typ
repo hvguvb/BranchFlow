@@ -4,7 +4,7 @@
 #let teal = rgb("#00695d")
 #let muted = rgb("#496375")
 #let n = r.columns.len()
-#let tight = n >= 9
+#let tight = n >= 8
 #let start = if ar { right } else { left }
 #let finish = if ar { left } else { right }
 #set document(title: r.title, author: "BranchFlow")
@@ -35,7 +35,7 @@
 ]
 #v(4mm)
 #let widths = r.columns.map(col => {
-  if ("product", "branch", "warehouse", "register").contains(col.key) { 1.7fr }
+  if ("product", "branch", "warehouse", "register", "description").contains(col.key) { 1.7fr }
   else if ("soldUnits", "returnedUnits", "netUnits").contains(col.key) { 0.78fr }
   else if col.key == "sku" { 1.22fr }
   else { 1.1fr }

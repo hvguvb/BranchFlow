@@ -14,9 +14,10 @@ const entities = {
   Sale: ['auditSale', ReceiptText], ReturnRequest: ['auditReturn', RotateCcw], Transfer: ['auditTransfer', Truck],
 } as const
 const actions = ['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE','TRANSFER_IN',
-  'TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED','COUNT','REQUESTED','INSPECTED',
+  'TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED','COUNT','EXPENSE','CLOSE','REQUESTED','INSPECTED',
   'REFUNDED','DISPATCH','RECEIPT']
 const labels: Record<string,string> = {
+  day: 'cashDay', category: 'category', amountSyp: 'expenseSyp',
   name: 'auditName', sku: 'sku', code: 'code', roles: 'auditRoles', active: 'active', accessReset: 'auditAccess',
   productId: 'name', categoryId: 'category', priceSyp: 'retail', available: 'available', damaged: 'damaged',
   warehouseId: 'warehouse', lowThreshold: 'threshold', recorded: 'recorded', counted: 'counted', reason: 'countReason',
@@ -49,6 +50,7 @@ function Facts({ fields }: { fields: Fields }) {
     if (key.endsWith('Id')) return '#' + value
     if (key.endsWith('At')) return stamp(String(value), i18n.language)
     if (key.endsWith('Syp')) return number(value) + (['openingSyp','countedSyp','refundSyp','priceSyp'].includes(key) ? '' : ' ' + t('amount'))
+    if (key === 'category') return t('expense_' + value)
     if (key === 'condition') return t(value === 'SELLABLE' ? 'sellable' : 'damaged')
     return typeof value === 'number' ? number(value) : value
   }

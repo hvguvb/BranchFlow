@@ -117,6 +117,7 @@ BEGIN
   SELECT available INTO observed FROM "Stock" WHERE "warehouseId"=2 AND "productId"=4;
   PERFORM pg_temp.checked(request_adjustment(2,2,2,4,observed+2,'Two units found in the display case','BRANCH_MANAGER',observed));
   PERFORM pg_temp.checked(dispatch_transfer(6,1,2,1,2,'MOVE-101','[{"productId":5,"quantity":3}]'));
+  PERFORM pg_temp.checked(post_expense(5,2,1,'EXP-1001','TRANSPORT','Local delivery',15000,cash_day()));
   PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;
 COMMIT;
