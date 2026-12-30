@@ -2,6 +2,21 @@ import { test, expect, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
+import { createServer, type ViteDevServer } from 'vite'
+
+export function useShowcase() {
+  const api = useDemo('showcase')
+  let demo: ViteDevServer
+  test.beforeAll(async () => {
+    const target = 'http://127.0.0.1:4189'
+    demo = await createServer({ mode: 'demo', server: {
+      port: 5188, proxy: { '/api': target, '/health': target },
+    } })
+    await demo.listen()
+  })
+  test.afterAll(async () => { await demo?.close() })
+  return api
+}
 
 export function useDemo(data: 'minimal' | 'showcase' = 'minimal') {
   let api: ChildProcess

@@ -59,7 +59,7 @@ function Login({ onLogin }: { onLogin: (employee: Employee) => void }) {
       {import.meta.env.MODE === 'demo' ? <div className="demo-login">
         <h2 className="text-3xl font-bold">{t('demoTitle')}</h2>
         <p className="muted mt-2 mb-5">{t('demoHelp')}</p>
-        {Object.entries({ ops: 'OPERATIONS_MANAGER', sales: 'SALES_STAFF', warehouse: 'WAREHOUSE_MANAGER',
+        {Object.entries({ ops: 'OPERATIONS_MANAGER', sales: 'SALES_STAFF', warehouse: 'WAREHOUSE_MANAGER', damascus: 'damascusDepot',
           manager: 'BRANCH_MANAGER', accountant: 'ACCOUNTANT' }).map(([account, role]) =>
           <Button key={account} variant="outline" className="w-full justify-between py-3 mb-2 text-start"
             disabled={busy} onClick={() => login(() => demoSignIn(account))}>

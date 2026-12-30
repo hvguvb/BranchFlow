@@ -51,6 +51,16 @@ In **Inventory**, Operations selects a branch and uses **Open stock** once per p
 
 Warehouse and branch managers use **Record count** to report a difference in available units at their own branch. Enter the physical quantity and a reason. In **Stock counts**, a different branch manager at that branch reviews warehouse manager requests, and Operations reviews branch manager requests. Approval applies the difference to the current balance, preserving intervening transactions. Rejection leaves the balance unchanged. Refresh to see changes made by another user.
 
+### Stock transfers
+
+Open **Stock transfers** to see the receiving codes for local warehouses, incoming and outgoing units in transit, and the shipment history. The code combines the branch ID and warehouse ID with a hyphen. Share the intended warehouse's code with the sender. The other branch's stock and employee directory stay private.
+
+1. In the demo, choose **Damascus warehouse** and select **Stock transfers** → **New transfer**. Choose the source before adding products. Pick **Aleppo warehouse · 2-2**, enter whole quantities and review the shipment. Dispatch deducts the items from the source immediately.
+2. Sign out and choose **Warehouse Manager** in Aleppo. Open **Stock transfers** and find the incoming reference. The demo also includes `MOVE-101` ready for receipt.
+3. Check every item before confirming receipt. The destination gains the units only after confirmation. Leave a mismatched shipment in transit. If the connection drops, retry in the same window with the same reference.
+
+Warehouse managers act only at their assigned branch. Branch managers can monitor local transfers and Operations can switch branches to monitor both sides.
+
 ### Cash sales and invoices
 
 Open **Sales & invoices**. A branch manager or Operations can use **Registers** to record opening cash once and review each register's current SYP balance. Each demo branch has a register ready to use.
@@ -103,10 +113,11 @@ Leave `BRANCHFLOW_PGDATA` unset for Docker, Windows services and shared servers.
 
 Both checks require Node.js and the PostgreSQL server tools. Each creates its own disposable cluster, applies the migrations and removes the cluster afterward. Neither uses Docker or `DATABASE_URL`. The [SQL scenarios](tests/constraints.sql) run without npm packages. The HTTP tests also require the backend dependencies installed above.
 
-In PowerShell, set `PG_BIN` to your PostgreSQL installation if the tools are outside your PATH.
+On Windows the tests detect PostgreSQL under Program Files. Set `PG_BIN` to select a different installation.
 
 ```powershell
-$env:PG_BIN = 'C:\Program Files\PostgreSQL\19\bin'
+# Optional override
+# $env:PG_BIN = 'C:\Program Files\PostgreSQL\19\bin'
 npm run test:db
 npm run test:api
 ```

@@ -1,18 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { createServer, type ViteDevServer } from 'vite'
-import { useDemo } from './demo'
+import { useShowcase } from './demo'
 
-const { login } = useDemo('showcase')
-let demo: ViteDevServer
-
-test.beforeAll(async () => {
-  const target = 'http://127.0.0.1:4189'
-  demo = await createServer({ mode: 'demo', server: {
-    port: 5188, proxy: { '/api': target, '/health': target },
-  } })
-  await demo.listen()
-})
-test.afterAll(async () => { await demo?.close() })
+const { login } = useShowcase()
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const card = (page: Page, ref: string) => page.locator('.return-card').filter({ hasText: ref })
@@ -28,7 +17,7 @@ test('demo roles handle a discounted partial return across branches and retry on
   test.setTimeout(180000)
   const dialog = page.getByRole('dialog')
   await page.goto('http://127.0.0.1:5188/')
-  await expect(page.locator('.demo-login button')).toHaveCount(5)
+  await expect(page.locator('.demo-login button')).toHaveCount(6)
   await page.screenshot({ path: info.outputPath('roles.png'), fullPage: true })
   await page.locator('.demo-login button').filter({ hasText: 'Branch Operations Manager' }).click()
   await expect(page.locator('.ranking li').first()).toBeVisible()
