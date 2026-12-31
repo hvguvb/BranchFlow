@@ -75,6 +75,16 @@ As the Aleppo warehouse manager, open `PO-1001` and compare the delivery against
 
 Branch managers can monitor local orders. Only Operations sees amounts. Search by reference, supplier or warehouse and filter by status. The audit log records creation, receipt and cancellation. The sample Damascus order is `PO-1002`. To enable purchases on a configured database, apply `npm run db:migrate` before restarting the API.
 
+### Supplier accounts and partial payments
+
+Once a warehouse receives an order, its original quantity and unit cost determine the amount owed. In **Supplier accounts**, Operations selects a branch and can filter by supplier, review payment history, authorize a full or partial payment, or cancel an unpaid voucher. Only one authorization can be pending per order. Authorization alone leaves cash and debt unchanged.
+
+The branch accountant sees payment instructions with the supplier, reference and amount. A different employee from the authorizer records the cash payment against an open local register. BranchFlow records the payment internally and does not transfer money externally. Verify the voucher before handing over cash. If a response is lost, retry the same voucher without paying again.
+
+Try Aleppo in the demo. Order `PO-1003` has 580,000 SYP received, 100,000 paid and an 80,000 pending voucher `SP-1002`. Sign in as the accountant and record it to reduce this order's outstanding balance from 480,000 to 400,000 SYP.
+
+Run `npm run db:migrate` before using the configured API. Earlier received orders start with their full amount outstanding if no supplier payments are recorded. Reconcile any amounts settled outside BranchFlow before authorizing payments.
+
 ### Cash sales and invoices
 
 Open **Sales & invoices**. A branch manager or Operations can use **Registers** to record opening cash once and review each register's current SYP balance. Each demo branch has a register ready to use.

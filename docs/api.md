@@ -275,6 +275,20 @@ Example creation body for Aleppo in the demo
 
 For receipt or cancellation send `{"reference":"PO-1020"}` using the returned order ID in the path. Do not send quantities again. The initial creation returns 201. Retrying the same reference and payload as the same actor returns the existing order with 200. Conflicting reuse returns 409. Receipt and cancellation lock the same order. Only the original actor can replay the completed transition. Receipt posts a positive PURCHASE movement per line and leaves existing damaged units and alert thresholds intact. Overflow or an inactive product rejects the entire receipt. Neither operation changes cash or catalog costs.
 
+## Supplier accounts
+
+Use `/api/branches/:branchId/payables`. Operations can choose any active branch. Local accountants can only access their branch's voucher list and record payment. Employees with both roles cannot pay their own authorization.
+
+| Method | Relative path | Behavior |
+| --- | --- | --- |
+| GET | `/` | Operations sees received orders, historical supplier name, supplier ID, total, paid, outstanding and voucher history. |
+| POST | `/` | Operations authorizes a voucher, e.g. `{"orderId":3,"reference":"SP-1020","amountSyp":"45000.50"}`. |
+| GET | `/vouchers` | Local accountants see voucher references, suppliers, authorized amounts, state and timestamps. Line items and order balances are excluded. |
+| POST | `/:id/cancel` | Operations cancels an unpaid voucher using `{"reference":"SP-1020"}`. |
+| POST | `/:id/pay` | Local accountant records the authorized amount using the voucher ID, e.g. `{"reference":"SP-1020","registerId":1,"day":"2026-12-31"}`. Use the current Damascus date. |
+
+The order must be received. Only one voucher may be AUTHORIZED per order. A PAID voucher reduces both cash and debt. CANCELLED vouchers remain in history. Posting requires an open register in the receiving branch and sufficient cash. Never submit an amount on the payment route. A first authorization returns 201. Exact retries by the same actor return 200 with `replay: true`. Conflicting references, duplicate pending authorizations, overpayments, closed vouchers, insufficient cash and stale days return 409. A missing or out-of-scope voucher returns 404 after role and branch checks.
+
 ## Cash sales and invoices
 
 Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts, expenses or closings requires the local accountant role.
@@ -283,7 +297,7 @@ Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and 
 | --- | --- | --- |
 | POST | `/registers` | Managers create a register with `{"name":"Main","openingSyp":"10000.00"}`. Opening cash defaults to zero. Names are unique per branch. |
 | GET | `/registers` | Managers and accountants see opening and current SYP balances and the latest cash count, if any. Closed registers include `closedToday: true`. |
-| GET | `/cash?day=2026-01-01` | Managers and accountants see receipts after discounts, paid refunds, expenses and net cash flow by Damascus day. JSON includes `closings` with expected and counted cash, variance, actor, time and note. Supports `lang=en\|ar` and `format=json\|csv\|pdf`. |
+| GET | `/cash?day=2026-01-01` | Managers and accountants see receipts after discounts, paid refunds, supplier payments, expenses and net cash flow by Damascus day. JSON includes `closings` with expected and counted cash, variance, actor, time and note. Supports `lang=en\|ar` and `format=json\|csv\|pdf`. |
 | POST | `/cash/counts` | Local accountants record a physical count, e.g. `{"registerId":1,"expectedSyp":"1000.00","countedSyp":"995.50","note":"Missing change"}`. A difference requires a note. A changed balance returns 409. Counts are audit records and leave cash balances unchanged. |
 | POST | `/cash/expenses` | Local accountant only. Example body `{"registerId":1,"day":"2026-12-30","reference":"EXP-152","amountSyp":"125.50","category":"TRANSPORT","note":"Courier receipt 152"}`. Use today's Damascus date. |
 | POST | `/cash/closings` | Local accountant only. Send the count fields plus today's Damascus `day` as YYYY-MM-DD. Records a final count and closes that register until the next Damascus day. |
@@ -295,7 +309,7 @@ Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and 
 
 Expense categories are `RENT`, `UTILITIES`, `TRANSPORT`, `SUPPLIES`, `MAINTENANCE` and `OTHER`. Amounts must be positive and cannot exceed available cash. Reuse the same reference and body after a lost response. An identical expense or closing returns 200 on retry, and the original write returns 201. Conflicting references, changed balances, stale days, insufficient cash and new postings to a closed register return 409. An existing invoice or refund can still be retrieved by retrying the original request.
 
-A closing preserves the recorded balance and freezes new cash movements on that register for the remainder of the day. The checkout and refund selectors omit closed registers. The daily movement exports separate expenses from refunds. Net cash flow is receipts less refunds and expenses. A closing is a snapshot and contributes no movement.
+A closing preserves the recorded balance and freezes new cash movements on that register for the remainder of the day. The checkout and refund selectors omit closed registers. The daily movement exports separate expenses from refunds. Net cash flow is receipts less refunds, supplier payments and expenses. The separate `supplierPaidSyp` column counts payments once without treating them as operating expenses. A closing is a snapshot and contributes no movement.
 
 ### Try checkout in the demo
 

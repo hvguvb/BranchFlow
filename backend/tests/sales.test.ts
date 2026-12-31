@@ -62,7 +62,7 @@ it('separates local invoice review and cash counts from selling and register man
   const invoice = (await get(sales + '/invoice/ALP1', accountant).expect(200)).body;
   expect(JSON.stringify(invoice)).not.toMatch(/cost|profit/i);
   const report = (await get(sales + day, accountant).expect(200)).body;
-  expect(report.totals).toEqual({ cashInSyp: '1000.00', cashOutSyp: '0', expenseSyp: '0', netCashSyp: '1000.00' });
+  expect(report.totals).toEqual({ cashInSyp: '1000.00', cashOutSyp: '0', expenseSyp: '0', supplierPaidSyp: '0', netCashSyp: '1000.00' });
   expect(report.rows[0]).toMatchObject({ time: '03:00:00', register: 'North', reference: 'ALP1' });
   expect(JSON.stringify(report)).not.toMatch(/cost|profit/i);
   const csv = await get(sales + day + '&format=csv', accountant).expect(200);

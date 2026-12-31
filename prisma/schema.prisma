@@ -64,6 +64,8 @@ model Branch {
 }
 
 model Employee {
+  authorizedPayments SupplierPayment[] @relation("PaymentAuthorizer")
+  settledPayments SupplierPayment[] @relation("PaymentSettler")
   purchases PurchaseOrder[] @relation("OrderCreator")
   closedOrders PurchaseOrder[] @relation("OrderCloser")
   id                   Int             @id @default(autoincrement())
@@ -132,6 +134,7 @@ model Warehouse {
 }
 
 model Register {
+  supplierPayments SupplierPayment[]
   id         Int      @id @default(autoincrement())
   branchId   Int
   name       String
@@ -448,6 +451,8 @@ model RegisterClose {
 }
 
 model PurchaseOrder {
+  payments SupplierPayment[]
+  @@unique([id, branchId])
   id           Int @id @default(autoincrement())
   reference    String @unique
   branchId     Int
@@ -482,4 +487,26 @@ model PurchaseLine {
   movement    StockMovement?
 
   @@unique([orderId, productId])
+}
+
+model SupplierPayment {
+  id             Int @id @default(autoincrement())
+  orderId        Int
+  branchId       Int
+  reference      String @unique
+  amountSyp      Decimal @db.Decimal(18, 2)
+  authorizedById Int
+  authorizedAt   DateTime @default(now()) @db.Timestamptz(3)
+  status         String @default("AUTHORIZED")
+  registerId     Int?
+  settledById    Int?
+  settledAt      DateTime? @db.Timestamptz(3)
+  order          PurchaseOrder @relation(fields: [orderId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  register       Register? @relation(fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  authorizedBy   Employee @relation("PaymentAuthorizer", fields: [authorizedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  settledBy      Employee? @relation("PaymentSettler", fields: [settledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId])
+  @@index([branchId, settledAt])
+  @@index([registerId])
 }

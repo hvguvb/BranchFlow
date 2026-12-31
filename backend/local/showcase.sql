@@ -132,6 +132,16 @@ BEGIN
     '[{"productId":2,"quantity":12,"unitCostSyp":"58000"},{"productId":5,"quantity":3,"unitCostSyp":"135000"}]'));
   PERFORM pg_temp.checked(order_purchase(1,1,1,3,'PO-1002',
     '[{"productId":3,"quantity":8,"unitCostSyp":"171000"}]'));
+  -- Two received orders, one partly paid, plus an outstanding voucher.
+  target := (pg_temp.checked(order_purchase(1,2,4,2,'PO-1003',
+    '[{"productId":2,"quantity":10,"unitCostSyp":"58000"}]'))->'order'->>'id')::int;
+  PERFORM pg_temp.checked(finish_purchase(3,2,target,'PO-1003','RECEIVED'));
+  p := (pg_temp.checked(authorize_supplier_payment(1,2,target,'SP-1001',100000))->>'id')::int;
+  PERFORM pg_temp.checked(settle_supplier_payment(5,2,p,'SP-1001',1,cash_day()));
+  PERFORM pg_temp.checked(authorize_supplier_payment(1,2,target,'SP-1002',80000));
+  target := (pg_temp.checked(order_purchase(1,2,4,3,'PO-1004',
+    '[{"productId":3,"quantity":2,"unitCostSyp":"171000"}]'))->'order'->>'id')::int;
+  PERFORM pg_temp.checked(finish_purchase(3,2,target,'PO-1004','RECEIVED'));
   PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;
 COMMIT;

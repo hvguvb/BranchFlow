@@ -49,17 +49,21 @@ export function cashRoutes(sql: Sql) {
       ), movements AS (
         SELECT s."soldAt" AS stamp, s."registerId" AS till, s."invoiceNo" AS ref,
           sum(l.quantity*l."unitPriceSyp"-l."discountSyp") AS incoming, 0::numeric AS outgoing,
-          0::numeric AS expense, ''::text AS category, ''::text AS memo
+          0::numeric AS expense, 0::numeric AS supplier_paid, ''::text AS category, ''::text AS memo
         FROM "Sale" s JOIN "SaleLine" l ON l."saleId"=s.id CROSS JOIN bounds
         WHERE s."branchId"=${home} AND s."soldAt">=start_at AND s."soldAt"<end_at GROUP BY s.id
         UNION ALL
-        SELECT f."paidAt", f."registerId", f."paymentRef", 0::numeric, sum(l."refundSyp"), 0::numeric, '', ''
+        SELECT f."paidAt", f."registerId", f."paymentRef", 0::numeric, sum(l."refundSyp"), 0::numeric, 0::numeric, '', ''
         FROM "Refund" f JOIN "ReturnLine" l ON l."returnId"=f."returnId" CROSS JOIN bounds
         WHERE f."branchId"=${home} AND f."paidAt">=start_at AND f."paidAt"<end_at GROUP BY f.id
         UNION ALL
-        SELECT e."paidAt", e."registerId", e.reference, 0::numeric, 0::numeric, e."amountSyp", e.category, e.note
+        SELECT e."paidAt", e."registerId", e.reference, 0::numeric, 0::numeric, e."amountSyp", 0::numeric, e.category, e.note
         FROM "CashExpense" e CROSS JOIN bounds
         WHERE e."branchId"=${home} AND e."paidAt">=start_at AND e."paidAt"<end_at
+        UNION ALL
+        SELECT v."settledAt", v."registerId", v.reference, 0::numeric, 0::numeric, 0::numeric, v."amountSyp", '', ''
+        FROM "SupplierPayment" v CROSS JOIN bounds
+        WHERE v."branchId"=${home} AND v.status='PAID' AND v."settledAt">=start_at AND v."settledAt"<end_at
       )
       SELECT jsonb_build_object('asOf',now(),'closings',(
         SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -70,11 +74,12 @@ export function cashRoutes(sql: Sql) {
         WHERE c."branchId"=${home} AND c.day=${day}::date
       ),'rows',coalesce(jsonb_agg(jsonb_build_object(
         'time',to_char(stamp AT TIME ZONE 'Asia/Damascus','HH24:MI:SS'),'register',r.name,'reference',ref,
-        'category',category,'description',memo,'expenseSyp',expense::text,
-        'cashInSyp',incoming::text,'cashOutSyp',outgoing::text,'netCashSyp',(incoming-outgoing-expense)::text
+        'category',category,'description',memo,'expenseSyp',expense::text,'supplierPaidSyp',supplier_paid::text,
+        'cashInSyp',incoming::text,'cashOutSyp',outgoing::text,'netCashSyp',(incoming-outgoing-expense-supplier_paid)::text
       ) ORDER BY stamp DESC,till,ref),'[]'::jsonb),'totals',jsonb_build_object(
         'cashInSyp',coalesce(sum(incoming),0)::text,'cashOutSyp',coalesce(sum(outgoing),0)::text,
-        'expenseSyp',coalesce(sum(expense),0)::text,'netCashSyp',coalesce(sum(incoming-outgoing-expense),0)::text)) AS data
+        'expenseSyp',coalesce(sum(expense),0)::text,'supplierPaidSyp',coalesce(sum(supplier_paid),0)::text,
+        'netCashSyp',coalesce(sum(incoming-outgoing-expense-supplier_paid),0)::text)) AS data
       FROM movements JOIN "Register" r ON r.id=till AND r."branchId"=${home}`;
     if (!data) throw new Error('Missing cash statement');
     for (const row of data.rows) {

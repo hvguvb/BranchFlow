@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownLeft, ArrowUpRight, ReceiptText, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ReceiptText, Truck, Wallet } from 'lucide-react'
 import { ApiError, request } from '../api'
 import { amount, decimal, expenseCategories, hundredths } from '../money'
 import { Data, Table, number, type Row, type Column } from './data'
@@ -12,7 +12,7 @@ type Statement = { closings: (Count & { register: string; registerId: number })[
 type Count = { at: string; actorId: number; expectedSyp: string; countedSyp: string; differenceSyp: string; note: string }
 export type Register = { id: number; name: string; openingSyp: string; balanceSyp: string; closedToday?: boolean; lastCount?: Count }
 
-function today() {
+export function today() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Damascus' }).format(new Date())
 }
 
@@ -20,7 +20,7 @@ export function Cashbook({ path }: { path: string }) {
   const { t, i18n } = useTranslation()
   const [day, select] = useState(today)
   const url = path + '?day=' + day + '&lang=' + i18n.language
-  const metrics = { cashInSyp: ArrowDownLeft, cashOutSyp: ArrowUpRight, expenseSyp: ReceiptText, netCashSyp: Wallet }
+  const metrics = { cashInSyp: ArrowDownLeft, cashOutSyp: ArrowUpRight, expenseSyp: ReceiptText, supplierPaidSyp: Truck, netCashSyp: Wallet }
   return <>
     <div className="filters justify-between">
       <label>{t('cashDay')}<input type="date" min="0001-01-01" max={today()} value={day}
@@ -28,7 +28,7 @@ export function Cashbook({ path }: { path: string }) {
       <Export path={url} name={'cash-' + day + '-' + i18n.language}/>
     </div>
     <Data<Statement> path={url}>{data => <>
-      <div className="metrics mb-5">
+      <div className="metrics cash-metrics mb-5">
         {Object.entries(metrics).filter(([key]) => key in data.totals).map(([key, Icon]) => <section key={key} className="panel">
           <div className="flex items-center justify-between muted text-sm gap-2">{t(key)}<Icon size={20}/></div>
           <strong className="metric"><bdi>{number(data.totals[key])}</bdi> <small>{t('amount')}</small></strong>

@@ -99,6 +99,10 @@ In-transit totals derive from open transfer lines. Confirmation locks the transf
 
 The [purchase migration](../prisma/migrations/202612300003_purchases/migration.sql) stores the supplier name, SKUs, product names, quantities and exact SYP unit costs at order time. Only Operations receives costs and totals. Audit snapshots exclude both. The reference serializes retries. Stock and movement writes use the locked order and a unique purchase line link. Archiving an open order's warehouse or branch is blocked until cancellation or receipt. Receiving stock does not revalue existing inventory, update the catalog, or debit a register.
 
+### Supplier payments
+
+The [supplier payments migration](../prisma/migrations/202612300004_supplier_payments/migration.sql) derives PurchaseBalance from received lines and paid vouchers separately. It locks the purchase before changing a voucher and serializes paid movements with register closing. A unique partial index enforces a single active voucher per order. A completed payment updates the derived register balance and the cash report. It leaves purchase line costs, inventory, gross profit and operating expenses unchanged. Unpaid supplier debt blocks branch archiving.
+
 ### Return reservations and settlement
 
 The [returns migration](../prisma/migrations/202612280002_returns/migration.sql) locks the original sale lines in ID order for requests, inspections and rejections. `ReturnCapacity` subtracts both active reservations and completed returns across all branches. Each new reservation receives its proportional share of the remaining amount after discounts, rounded to the nearest hundredth of a Syrian pound with ties rounded up. A partial inspection prorates the reservation, releasing the unused quantity and money. Returning the last unit consumes the exact remainder.

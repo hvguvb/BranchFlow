@@ -12,6 +12,7 @@ import { productRoutes } from './products.ts';
 import { stockRoutes } from './stock.ts';
 import { salesRoutes } from './sales.ts';
 import { returnRoutes } from './returns.ts';
+import { payableRoutes } from './payables.ts';
 import { purchaseRoutes } from './purchases.ts';
 import { transferRoutes } from './transfers.ts';
 import { reportRoutes } from './reports.ts';
@@ -112,6 +113,7 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
   api.use('/branches/:branchId/inventory', stockRoutes(sql));
   api.use('/branches/:branchId/sales', salesRoutes(sql));
   api.use('/branches/:branchId/returns', returnRoutes(sql));
+  api.use('/branches/:branchId/payables', payableRoutes(sql));
   api.use('/branches/:branchId/purchases', purchaseRoutes(sql));
   api.use('/branches/:branchId/transfers', transferRoutes(sql));
   api.use('/branches', managementRoutes(sql));

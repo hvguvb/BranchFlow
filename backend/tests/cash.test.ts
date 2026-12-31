@@ -79,7 +79,7 @@ it('deducts a unique expense, locks only the closed register and preserves its v
   expect((await get('/registers')).body[0]).toMatchObject({ closedToday: true, balanceSyp: '1479.75' });
   const path = '/cash?day=' + day;
   const report = (await get(path).expect(200)).body;
-  expect(report.totals).toEqual({ cashInSyp: '500.00', cashOutSyp: '0', expenseSyp: '20.25', netCashSyp: '479.75' });
+  expect(report.totals).toEqual({ cashInSyp: '500.00', cashOutSyp: '0', expenseSyp: '20.25', supplierPaidSyp: '0', netCashSyp: '479.75' });
   expect(report.closings).toEqual([expect.objectContaining({ ...closing, differenceSyp: '-0.25' })]);
   expect((await get(path + '&format=csv&lang=ar')).text).toContain('نقل · Delivery');
   expect(await db.sql`SELECT to_jsonb(action) AS data FROM "AuditEvent" WHERE action IN ('EXPENSE','CLOSE') ORDER BY id`)

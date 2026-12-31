@@ -78,3 +78,7 @@
 .expense-track { background: var(--mint); border-radius: 6px }
 .expense-track div { height: 7px; background: var(--accent); border-radius: inherit; min-width: 2px }
 @media (max-width: 720px) { .spending { grid-template-columns: minmax(0,1fr); gap: 18px } }
+
+@media (min-width: 721px) and (max-width: 1250px) {
+  .cash-metrics { grid-auto-flow: row; grid-template-columns: repeat(auto-fit,minmax(182px,1fr)) }
+}

@@ -21,6 +21,7 @@ const labels = {
   profitAfterExpensesSyp: ['Profit after recorded expenses','الربح بعد المصاريف المسجّلة'],
   time: ['Time', 'الوقت'], reference: ['Invoice / payment', 'الفاتورة أو رقم الصرف'],
   cashInSyp: ['Receipts', 'المقبوضات'], cashOutSyp: ['Refunds paid', 'المرتجعات المصروفة'],
+  supplierPaidSyp: ['Supplier payments', 'دفعات الموردين'],
   expenseSyp: ['Expenses','المصاريف'], description: ['Description','البيان'],
   netCashSyp: ['Net cash flow', 'صافي الحركة'],
   period: ['Period','الفترة'], code: ['Code','الرمز'], branch: ['Branch','الفرع'],
@@ -46,7 +47,7 @@ const dimensions: Record<Report['report'], Key[]> = {
   'low-stock': ['branch','warehouse','sku','product'], registers: ['branch','register'],
 };
 const measures: Key[] = ['cashInSyp','cashOutSyp','soldUnits','returnedUnits','netUnits','grossSyp','discountSyp',
-  'refundSyp','netSalesSyp','netCostSyp','profitSyp','expenseCount','expenseSyp','netCashSyp','profitAfterExpensesSyp',
+  'refundSyp','netSalesSyp','netCostSyp','profitSyp','expenseCount','expenseSyp','supplierPaidSyp','netCashSyp','profitAfterExpensesSyp',
   'available','lowThreshold','openingSyp','balanceSyp'];
 
 export function describe(data: Report, lang: 'en' | 'ar') {

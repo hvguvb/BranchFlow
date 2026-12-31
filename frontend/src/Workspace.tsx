@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, ShoppingBag, Store, Truck, Users, Warehouse } from 'lucide-react'
+import { Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, ShoppingBag, Store, Truck, Users, Wallet, Warehouse } from 'lucide-react'
 import { signOut, type Employee } from './api'
 import { Brand, Loading, Preferences } from './components/common'
 import { returnSteps } from './return-steps'
@@ -11,13 +11,14 @@ const Reporting = lazy(() => import('./Reporting'))
 const Management = lazy(() => import('./Management'))
 const InventorySetup = lazy(() => import('./InventorySetup'))
 const Stock = lazy(() => import('./Stock'))
+const Payables = lazy(() => import('./Payables'))
 const Purchases = lazy(() => import('./Purchases'))
 const Transfers = lazy(() => import('./Transfers'))
 const Sales = lazy(() => import('./Sales'))
 const Returns = lazy(() => import('./Returns'))
 const Audit = lazy(() => import('./Audit'))
 const icons = { overview: LayoutDashboard, reports: ChartColumn, audit: History, branches: Building2, staff: Users,
-  productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, purchases: ShoppingBag, salesDesk: Store, returns: ReceiptText, profile: CircleUserRound }
+  productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, purchases: ShoppingBag, payables: Wallet, salesDesk: Store, returns: ReceiptText, profile: CircleUserRound }
 type Page = keyof typeof icons
 
 export default function Workspace({ user, onUser }: { user: Employee; onUser: (employee: Employee) => void }) {
@@ -33,6 +34,7 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
   const managesSales = ops || user.roles.includes('BRANCH_MANAGER')
   const accountingOnly = !managesSales && !user.roles.includes('SALES_STAFF') && user.roles.includes('ACCOUNTANT')
   if (managesSales || user.roles.includes('SALES_STAFF') || accountingOnly) pages.push('salesDesk')
+  if (ops || user.roles.includes('ACCOUNTANT')) pages.push('payables')
   const steps = returnSteps(user.roles)
   if (steps.length) pages.push('returns')
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('audit')
@@ -89,6 +91,8 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
           branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : page === 'inventory'
         ? <Suspense fallback={<Loading/>}><Stock user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
+        : page === 'payables'
+        ? <Suspense fallback={<Loading/>}><Payables user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : page === 'purchases'
         ? <Suspense fallback={<Loading/>}><Purchases user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : page === 'transfers'

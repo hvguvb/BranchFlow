@@ -8,10 +8,10 @@ const day = z.iso.date().refine(value => !value.startsWith('0000'));
 const filters = z.strictObject({
   branchId: z.union([pathId, z.literal('company')]).optional(),
   entity: z.enum(['Branch','Employee','Category','Supplier','Product','Warehouse','Stock',
-    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder']).optional(),
+    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
-    'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED']).optional(),
+    'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED','AUTHORIZED','PAID']).optional(),
   from: day.optional(), to: day.optional(),
   q: z.string().trim().max(120).regex(/^[^\p{Cc}]*$/u).default(''),
   beforeId: pathId.optional(), beforeTime: z.iso.datetime({ offset: true }).optional(),
@@ -43,6 +43,7 @@ function present({ details, ...event }: Event, ops: boolean) {
     Sale: ['invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
     Adjustment: ['warehouseId','productId','recorded','counted','reason','requestedById','requestedAt',
       'reviewedById','reviewedAt','before','after'],
+    SupplierPayment: ['reference','registerId', ...(ops ? ['paymentSyp'] : [])],
     PurchaseOrder: ['reference','warehouseId','supplier'],
     Transfer: ['reference','fromBranchId','toBranchId','sourceId','destinationId'],
     ReturnRequest: ['reference','invoiceNo', ...(ops ? ['sellingBranchId','receivingBranchId','warehouseId'] : [])],
@@ -82,7 +83,7 @@ export function auditRoutes(sql: Sql) {
     const rows = await sql<Event>`
       WITH visible AS (
         SELECT a.*, b.name AS branch, e.name AS actor, e.id AS visible_actor,
-          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder') THEN a.details->>'reference' END AS ref,
+          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder','SupplierPayment') THEN a.details->>'reference' END AS ref,
           CASE WHEN a.entity IN ('Sale','ReturnRequest') THEN a.details->>'invoiceNo' END AS invoice,
           CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register')
             THEN coalesce(a.details->'after'->>'name',a.details->'before'->>'name',a.details->>'name') END AS subject
