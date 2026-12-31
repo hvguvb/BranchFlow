@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, ShoppingBag, Store, Truck, Users, Wallet, Warehouse } from 'lucide-react'
 import { signOut, type Employee } from './api'
+import { Notifications, NoticeTarget, type Kind, type Notice } from './components/notifications'
 import { Brand, Loading, Preferences } from './components/common'
 import { returnSteps } from './return-steps'
 import { Button } from './components/ui/button'
@@ -20,6 +21,10 @@ const Audit = lazy(() => import('./Audit'))
 const icons = { overview: LayoutDashboard, reports: ChartColumn, audit: History, branches: Building2, staff: Users,
   productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, purchases: ShoppingBag, payables: Wallet, salesDesk: Store, returns: ReceiptText, profile: CircleUserRound }
 type Page = keyof typeof icons
+const destinations: Record<Kind, Page> = {
+  inspect:'returns', review:'returns', refund:'returns', incoming:'transfers', delivery:'purchases',
+  low:'inventory', adjust:'inventory', supplier:'payables', voucher:'payables', customer:'salesDesk',
+}
 
 export default function Workspace({ user, onUser }: { user: Employee; onUser: (employee: Employee) => void }) {
   const { t, i18n } = useTranslation()
@@ -48,6 +53,16 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
     }
   }, [page, i18n.language])
   const [branchId, setBranchId] = useState(user.branchId)
+  const [target, focus] = useState<{kind:Kind; serial:number}>()
+  const [basket, setBasket] = useState(false)
+  function follow(notice:Notice) {
+    const destination = destinations[notice.kind]
+    if (basket || !pages.includes(destination)) return
+    setBranchId(notice.branchId)
+    setPage(destination)
+    focus(previous => ({kind:notice.kind,serial:(previous?.serial ?? 0)+1}))
+    window.scrollTo(0,0)
+  }
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const roles = user.roles.map(role => t(role)).join(' / ')
@@ -57,11 +72,17 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
     try { await signOut() } catch { setFailed(true); setBusy(false) }
   }
   return <div className="workspace">
-    <header><Brand/>{import.meta.env.MODE === 'demo' && <span className="demo-tag">{t('demoMode')}</span>}<Preferences/></header>
+    <header><Brand/>{import.meta.env.MODE === 'demo' && <span className="demo-tag">{t('demoMode')}</span>}<div className="workspace-tools">
+      <Notifications key={[user.id,user.branchId,...user.roles].join('-')} navigate={follow} basket={basket}/>
+      <Preferences/>
+    </div></header>
     <aside>
       <nav ref={navigation}>{pages.map(item => {
         const Icon = icons[item]
-        return <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => setPage(item)}>
+        return <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => {
+          if (item === page && basket) return
+          focus(undefined); setBasket(false); setPage(item)
+        }}>
           <Icon size={19}/>{t(item === 'salesDesk' && accountingOnly ? 'accounting' : item)}
         </button>
       })}</nav>
@@ -70,7 +91,8 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
         <LogOut size={18}/><span>{t('logout')}</span>
       </Button>
     </aside>
-    <main>
+    <NoticeTarget.Provider value={target?.kind}>
+      <main key={target?.serial ?? 0}>
       {failed && <p className="error mb-4" role="alert">{t('logoutError')}</p>}
       {page !== 'salesDesk' && <h1>{t(page === 'returns' && steps.length === 1 && steps[0] === 'APPROVED' ? 'refunds' : page)}</h1>}
       {page === 'profile' ? <section className="panel break-words">
@@ -98,8 +120,9 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
         : page === 'transfers'
         ? <Suspense fallback={<Loading/>}><Transfers user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : page === 'salesDesk'
-        ? <Suspense fallback={<Loading/>}><Sales user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
+        ? <Suspense fallback={<Loading/>}><Sales basketChanged={setBasket} user={user} branchId={branchId} selectBranch={setBranchId}/></Suspense>
         : <Suspense fallback={<Loading/>}><Returns steps={steps} branchId={user.branchId}/></Suspense>}
-    </main>
+      </main>
+    </NoticeTarget.Provider>
   </div>
 }

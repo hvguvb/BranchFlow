@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banknote, CheckCircle2, Clock3, RefreshCw, Wallet } from 'lucide-react'
@@ -112,8 +114,10 @@ function VoucherInfo({ item }: { item: Voucher }) {
 function Accounts({ rows, show }: { rows: Debt[]; show: (action: Action) => void }) {
   const { t } = useTranslation()
   const [supplier, pick] = useState('')
+  const [waiting, limit] = useState(useContext(NoticeTarget) === 'supplier')
   const suppliers = new Map(rows.map(d => [d.supplierId,d.supplier]))
-  const selected = rows.filter(d => !supplier || String(d.supplierId) === supplier)
+  const selected = rows.filter(d => (!supplier || String(d.supplierId) === supplier) &&
+    (!waiting || (cents(d.dueSyp)>0n && !d.payments.some(p => p.status==='AUTHORIZED'))))
   const metrics = [
     { field: 'totalSyp', label: 'receivedValue', Icon: Banknote },
     { field: 'paidSyp', label: 'supplierPaidSyp', Icon: CheckCircle2 },
@@ -126,6 +130,7 @@ function Accounts({ rows, show }: { rows: Debt[]; show: (action: Action) => void
         <option value="">{t('allSuppliers')}</option>
         {[...suppliers].map(([id,name]) => <option key={id} value={id}>{name} · #{id}</option>)}
       </select></label>
+      {waiting && <Button variant="outline" onClick={() => limit(false)}>{t('notice_supplier')} · {t('clear')}</Button>}
     </div>
     <div className="metrics mb-5">
       {metrics.map(({field,label,Icon}) => <section key={field} className="panel">
@@ -191,7 +196,8 @@ function Instructions({ rows, show }: { rows: Instruction[]; show: (action: Acti
 
 function Ledger({ branch, ops, accountant }: { branch: number; ops: boolean; accountant: boolean }) {
   const { t } = useTranslation()
-  const [queue, select] = useState(!ops)
+  const target = useContext(NoticeTarget)
+  const [queue, select] = useState(!ops || (accountant && target === 'voucher'))
   const [action, show] = useState<Action>()
   const [revision, refresh] = useState(0)
   const [saved, setSaved] = useState<Result>()

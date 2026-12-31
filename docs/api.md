@@ -73,6 +73,20 @@ Sales summaries require two ISO timestamps, for example `?from=2026-01-01T00:00:
 
 A token lasts 15 minutes. The session expires seven days after login. Refreshing preserves that deadline. Every protected read checks the session, account status and roles again. Sign-in is limited to 10 attempts per IP per minute per process. Use a shared limiter before scaling to multiple processes.
 
+## Notifications
+
+Authenticated `GET /api/notifications` accepts no filters. Each row contains only `branchId`, `branch`, `kind` and a positive `count`. The endpoint derives current counts from one database snapshot and returns an empty list when there is no work. The badge sums the counts. There is no read state or separate message store.
+
+| Kind | Scope and unit |
+| --- | --- |
+| low | Operations across branches, branch and warehouse managers locally. One active product per warehouse at or below its low-stock threshold. |
+| adjust | Stock counts the employee can approve under the two-level review rule, excluding their own requests. |
+| incoming, delivery | Local warehouse managers. Inbound transfers in transit and unreceived purchase orders. |
+| inspect, review, refund | Local warehouse managers, branch managers and accountants respectively. One return per pending step. |
+| voucher | Local accountants. Authorized supplier vouchers issued by another employee. |
+| supplier | Operations. Received orders with money due and no pending voucher. |
+| customer | Operations across branches and accountants locally. Customers with an outstanding invoice or opening debt, counted once. |
+
 ## Branch and employee management
 
 Only the Branch Operations Manager may change records. Branch managers have read-only access to their own branch and staff. All routes require a bearer token. Send JSON for POST and PATCH. Unknown fields and empty updates are rejected.

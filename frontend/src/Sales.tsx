@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Building2, Plus, ReceiptText, RefreshCw, Search, ShoppingCart, Wallet, BookOpen, Users } from 'lucide-react'
@@ -122,7 +124,8 @@ function Invoices({ path, reviewAll }: { path: string; reviewAll: boolean }) {
 const sections = { checkout: ShoppingCart, cashbook: BookOpen, registers: Wallet, invoices: ReceiptText, customers: Users }
 type Section = keyof typeof sections
 
-function Desk({ user, branchId, branches, selectBranch }: {
+function Desk({ user, branchId, branches, selectBranch, basketChanged }: {
+  basketChanged: (value:boolean) => void
   user: Employee; branchId: number; branches?: Branch[]; selectBranch: (id: number) => void
 }) {
   const { t } = useTranslation()
@@ -130,10 +133,12 @@ function Desk({ user, branchId, branches, selectBranch }: {
   const manager = ops || user.roles.includes('BRANCH_MANAGER')
   const seller = ops || user.roles.includes('SALES_STAFF')
   const accountant = user.roles.includes('ACCOUNTANT') && user.branchId === branchId
-  const [section, setSection] = useState<Section>(seller ? 'checkout' : manager ? 'registers' : 'cashbook')
+  const target = useContext(NoticeTarget)
+  const [section, setSection] = useState<Section>(target === 'customer' && (accountant || ops) ? 'customers' : seller ? 'checkout' : manager ? 'registers' : 'cashbook')
   const [version, reload] = useState(0)
   const [invoice, issued] = useState<Invoice>()
-  const [hasItems, lock] = useState(false)
+  const [hasItems, setHasItems] = useState(false)
+  function lock(value:boolean) { setHasItems(value); basketChanged(value) }
   const path = 'branches/' + branchId + '/sales'
   function change(tab: Section) {
     setSection(tab)
@@ -178,7 +183,7 @@ function Desk({ user, branchId, branches, selectBranch }: {
   </div>
 }
 
-type Props = { user: Employee; branchId: number; selectBranch: (id: number) => void }
+type Props = { basketChanged: (value:boolean) => void; user: Employee; branchId: number; selectBranch: (id: number) => void }
 export default function Sales(props: Props) {
   if (!props.user.roles.includes('OPERATIONS_MANAGER')) return <Desk {...props} branchId={props.user.branchId}/>
   return <Data<Branch[]> path="branches">{branches => {

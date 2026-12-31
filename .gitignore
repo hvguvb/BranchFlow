@@ -5,6 +5,11 @@ node_modules/
 dist/
 coverage/
 *.log
+backups/
+*.dump
+*.backup
+bf-*.json
+bf-*.partial
 .pg-test-*/
 generated/
 playwright-report/

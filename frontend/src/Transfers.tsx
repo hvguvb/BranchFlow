@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDownLeft, ArrowUpRight, Building2, CheckCircle2, Plus, RefreshCw, Search, Truck } from 'lucide-react'
@@ -37,8 +39,9 @@ function Summary({ path, home, depots }: Scope) {
 function History({ scope, done }: { scope: Scope; done: (item: Shipment) => void }) {
   const { t } = useTranslation()
   const { path, home, canMove, depots } = scope
-  const [direction, select] = useState('')
-  const [status, filter] = useState('')
+  const incoming = useContext(NoticeTarget) === 'incoming'
+  const [direction, select] = useState(incoming ? 'INBOUND' : '')
+  const [status, filter] = useState(incoming ? 'IN_TRANSIT' : '')
   const [text, type] = useState('')
   const [reference, lookup] = useState('')
   const [invalid, warn] = useState(false)

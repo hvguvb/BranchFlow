@@ -1,3 +1,4 @@
+import { notifications } from './notifications.ts';
 import { parseCookie } from 'cookie';
 import express, { type ErrorRequestHandler, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -104,6 +105,10 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     next();
   });
   api.get('/auth/me', (_req, res) => res.json(res.locals.actor));
+  api.get('/notifications', async (req, res) => {
+    if (Object.keys(req.query).length) return invalid(res);
+    res.set('Cache-Control','no-store').json(await notifications(sql, res.locals.actor));
+  });
   api.use(reportRoutes(sql));
   api.use('/audit', auditRoutes(sql));
   api.use('/categories', inventoryRoutes(sql, 'Category'));

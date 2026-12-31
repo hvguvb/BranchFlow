@@ -27,6 +27,12 @@ The configured app requires a real account. Only the disposable API supports the
 
 Managers can explore six reports and download CSV or PDF files. Only Operations can switch branches and see profit. Warehouse managers can count inventory at their own branch. Sales staff can issue cash invoices and accountants can view approved returns. All accounts have a profile. English and Arabic layout and theme preferences persist locally. The access token stays in memory and the API rotates an HttpOnly cookie on refresh.
 
+### Notifications
+
+Open the bell in the header to see outstanding work grouped by branch. The badge counts open items. Selecting a row opens the relevant page and filters. Completing work removes it on refresh. Counts update when the panel opens, after saved changes, when you return to the tab and every minute while the tab is visible. Finish or clear an active checkout before following a notification.
+
+Try the Aleppo warehouse manager for incoming transfers, purchase deliveries, returns awaiting inspection and low stock. The accountant sees refunds, authorized supplier payments and customers with outstanding balances. A balance is counted once per customer, including opening debt, regardless of how many invoices remain open. It does not imply a missed deadline.
+
 ### Monthly expenses and branch performance
 
 Managers can review monthly spending by category on **Overview**. In **Reports → Expenses**, choose a month and category, then export the filtered table to CSV or PDF. The demo has seven payments across three branches totalling 423,500 SYP. Select Aleppo and Transport to see its two payments totalling 24,500 SYP.
@@ -158,6 +164,29 @@ Once the [database](#create-a-local-development-database) and [first manager](do
 For a dedicated local PostgreSQL cluster, setting `BRANCHFLOW_PGDATA` in the root `.env` to its absolute data directory lets both `npm run api:start` and `npm run db:migrate` start PostgreSQL automatically if it is stopped. Set `PG_BIN` to the matching PostgreSQL bin directory if needed. Use `npm run db:start` to run PostgreSQL alone for a pgAdmin session. To stop both, press Ctrl+C in the API terminal and run `npm run db:stop`. The database retains its data.
 
 Leave `BRANCHFLOW_PGDATA` unset for Docker, Windows services and shared servers. Manage those databases separately. Keep the PostgreSQL data directory outside the repository and cloud-synced folders.
+
+## Local backups and recovery
+
+Run the following from the project root with Node 22.19, root dependencies and PostgreSQL client tools installed. Use the same major version of PostgreSQL tools as the server. Set `PG_BIN` if needed. These commands use the configured local `DATABASE_URL` and the public schema. The disposable demo has its own database.
+
+| Command | Effect |
+| --- | --- |
+| `npm run db:backup` | Save a consistent snapshot with a new ID. Does not stop sales or change the source database. |
+| `npm run db:backups` | Show the private folder, IDs, UTC timestamps and file sizes, newest first. |
+| `npm run db:verify` | Check the newest archive's size, SHA-256 checksum and PostgreSQL table of contents offline. |
+| `npm run db:restore -- latest` | Verify the latest archive, create a new database and compare restored row counts with the original snapshot. |
+| `npm run test:backup` | Exercise a complete restore on a temporary password-protected loopback cluster. |
+
+For a specific backup, replace `latest` with its ID or run `npm run db:verify -- BACKUP_ID`. On Windows, open `%LOCALAPPDATA%\BranchFlow\backups` in Explorer. On other platforms the default is `~/.local/share/BranchFlow/backups`. Override it with an absolute `BRANCHFLOW_BACKUP_DIR` outside the project and PostgreSQL data directory.
+
+Keep both files with the same ID together. The `.dump` contains private business records and employee password hashes. The `.json` stores the checksum and table counts. These files are unencrypted. Restrict access to the folder and keep a separate protected copy on another device. A checksum detects accidental changes. Only restore a pair from a trusted source. Database roles, server configuration and application secrets must be managed separately. Session rows are excluded so employees sign in again after recovery.
+
+### Recover without overwriting the current database
+
+1. Choose a known good backup and run the restore command. The configured local role needs access to the `postgres` maintenance database and permission to create databases.
+2. Wait for **Restore verified**. Inspect the new `bf_restore_...` database in pgAdmin. Check sample invoices, balances and inventory. An unsuccessful restore can leave an empty or unverified database. Keep the app on its original connection if verification fails.
+3. To switch deliberately, pause writes and stop the API. Preserve the original connection settings. Change only the database name at the end of `DATABASE_URL` in the root `.env` to the verified name. Apply `npm run db:migrate` if the backup predates the current migrations, then run `npm run api:start` and sign in again. Changes made after the snapshot are absent from the restored database. Reconcile those before resuming work.
+4. To switch back, stop the API, restore the previous database name and restart the API. No backup or restore command changes `.env` or deletes an existing database.
 
 ## Run the database checks
 

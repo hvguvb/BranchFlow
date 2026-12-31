@@ -20,7 +20,14 @@
     "predb:migrate": "node --env-file-if-exists=.env scripts/local-postgres.mjs auto",
     "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
-    "test:db": "node tests/database.mjs"
+    "test:db": "node tests/database.mjs",
+    "predb:backup": "node --env-file-if-exists=.env scripts/local-postgres.mjs auto",
+    "db:backup": "node --env-file-if-exists=.env scripts/backups.mjs create",
+    "db:backups": "node --env-file-if-exists=.env scripts/backups.mjs list",
+    "db:verify": "node --env-file-if-exists=.env scripts/backups.mjs verify",
+    "predb:restore": "node --env-file-if-exists=.env scripts/local-postgres.mjs auto",
+    "db:restore": "node --env-file-if-exists=.env scripts/backups.mjs restore",
+    "test:backup": "node tests/backup.mjs"
   },
   "devDependencies": {
     "dotenv": "^17.2.3",

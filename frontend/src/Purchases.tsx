@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Building2, Plus, RefreshCw, Truck, X } from 'lucide-react'
@@ -140,7 +142,7 @@ function Orders({ branchId, ops, warehouse }: { branchId: number; ops: boolean; 
   const [dialog, show] = useState<'new' | { order: Order; receive: boolean }>()
   const [saved, setSaved] = useState<Order>()
   const [revision, refresh] = useState(0)
-  const [status, filter] = useState('')
+  const [status, filter] = useState(useContext(NoticeTarget) === 'delivery' ? 'ORDERED' : '')
   const [query, search] = useState('')
   const [text, type] = useState('')
   const [pages, paginate] = useState<number[]>([])

@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Boxes, Building2, ClipboardList, History, Plus, RefreshCw, TriangleAlert } from 'lucide-react'
@@ -73,14 +75,16 @@ function Listing({ tab, rows, user, branchId, reload }: {
   const [action, open] = useState<Action>()
   const [warehouse, select] = useState('')
   const [query, search] = useState('')
-  const [status, filter] = useState('')
+  const target = useContext(NoticeTarget)
+  const [status, filter] = useState(tab === 'levels' && target === 'low' ? 'low' :
+    tab === 'adjustments' && target === 'adjust' ? 'mine' : '')
   const [page, setPage] = useState(0)
   const warehouses = new Map(rows.map(row => [row.warehouseId, row.warehouse]))
   const term = query.trim().toLowerCase()
   const matches = rows.filter(row => (!warehouse || row.warehouseId === Number(warehouse)) &&
     (row.name + ' ' + row.sku).toLowerCase().includes(term))
   const filtered = matches.filter(row => !status || ('available' in row ? row.lowStock :
-    'decision' in row ? row.decision === status : row.kind === status))
+    'decision' in row ? (status === 'mine' ? row.canReview : row.decision === status) : row.kind === status))
   const first = page * pageSize
   const clear = () => { select(''); search(''); filter(''); setPage(0) }
   const done = () => reload(action?.type === 'recordCount' ? 'adjustments' : tab, true)
@@ -98,6 +102,7 @@ function Listing({ tab, rows, user, branchId, reload }: {
       </Button> : <select aria-label={t(tab === 'adjustments' ? 'status' : 'movement')} value={status}
         onChange={e => { filter(e.target.value); setPage(0) }}>
         <option value="">{t(tab === 'adjustments' ? 'allStatus' : 'allMovements')}</option>
+        {tab === 'adjustments' && target === 'adjust' && <option value="mine">{t('notice_adjust')}</option>}
         {options.map(key => <option key={key} value={key}>{t(key)}</option>)}
       </select>}
       {(warehouse || query || status) && <button className="forgot" onClick={clear}>{t('clear')}</button>}
@@ -122,7 +127,7 @@ function Listing({ tab, rows, user, branchId, reload }: {
 
 function Inventory({ user, branchId }: { user: Employee; branchId: number }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<Tab>('levels')
+  const [tab, setTab] = useState<Tab>(useContext(NoticeTarget) === 'adjust' ? 'adjustments' : 'levels')
   const [revision, refresh] = useState(0)
   const [saved, setSaved] = useState(false)
   const path = 'branches/' + branchId + '/inventory' + (tab === 'levels' ? '' : '/' + tab)

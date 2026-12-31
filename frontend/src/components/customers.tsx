@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banknote, Pencil, UserPlus } from 'lucide-react'
@@ -115,6 +117,7 @@ function CustomerEditor({ path, action, close, done }: {
 export function Customers({ path, accountant }: Props) {
   const { t } = useTranslation()
   const [query, search] = useState('')
+  const [outstanding, limit] = useState(useContext(NoticeTarget) === 'customer')
   const [action, show] = useState<Action>()
   const [revision, reload] = useState(0)
   const [saved, notify] = useState('')
@@ -123,18 +126,19 @@ export function Customers({ path, accountant }: Props) {
   const phoneTerm = term.replace(/[\s()-]/g,'').replace(/^00/,'+').replace(/^0(?=[1-9])/,'+963')
   function done(receipt?: string) {
     notify(receipt ?? t('saved'))
-    if (!receipt) search('')
+    if (!receipt) { search(''); limit(false) }
     show(undefined)
     reload(n => n+1)
   }
   return <section className="customer-ledger">
     <div className="toolbar justify-between">
       <SearchBox value={query} onChange={value => { search(value); select(undefined) }} label={t('searchCustomers')}/>
+      {outstanding && <Button variant="outline" onClick={() => limit(false)}>{t('notice_customer')} · {t('clear')}</Button>}
       <Button onClick={() => show({})}><UserPlus size={17}/>{t('newCustomer')}</Button>
     </div>
     {saved && <p className="saved" role="status"><bdi>{saved}</bdi></p>}
     <Data<Customer[]> key={revision} path={path + '/customers'}>{rows => {
-      const visible = rows.filter(c => (phoneTerm && c.phone.includes(phoneTerm)) || [c.name,'#'+c.id,...c.invoices.map(i => i.invoiceNo)]
+      const visible = rows.filter(c => !outstanding || units(c.dueSyp)>0n).filter(c => (phoneTerm && c.phone.includes(phoneTerm)) || [c.name,'#'+c.id,...c.invoices.map(i => i.invoiceNo)]
         .some(v => v.toLowerCase().includes(term)))
       const due = visible.reduce((sum,c) => sum + units(c.dueSyp),0n)
       return <div className="grid gap-4">

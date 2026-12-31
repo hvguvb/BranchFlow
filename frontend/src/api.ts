@@ -78,7 +78,9 @@ export async function request(path: string, signal?: AbortSignal, change?: Chang
     if (response.status === 401 && version === generation) expire()
   }
   if (version !== generation) throw new ApiError(401)
-  return checked(response)
+  const result = await checked(response)
+  if (change) sessionEvents.dispatchEvent(new Event('changed'))
+  return result
 }
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {

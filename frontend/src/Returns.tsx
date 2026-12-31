@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { NoticeTarget } from './components/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, RefreshCw, RotateCcw } from 'lucide-react'
@@ -75,7 +77,9 @@ function Queue({ rows, path, done }: { rows: Ticket[]; path: string; done: (resu
 
 export default function Returns({ steps, branchId }: { steps: Step[]; branchId: number }) {
   const { t } = useTranslation()
-  const [step, select] = useState(steps[0])
+  const target = useContext(NoticeTarget)
+  const initial: Step = target === 'inspect' ? 'REQUESTED' : target === 'review' ? 'INSPECTED' : target === 'refund' ? 'APPROVED' : steps[0]
+  const [step, select] = useState(steps.includes(initial) ? initial : steps[0])
   const [pages, paginate] = useState<number[]>([])
   const [version, reload] = useState(0)
   const [saved, notice] = useState<Outcome>()
