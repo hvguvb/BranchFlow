@@ -113,3 +113,38 @@ it('keeps zero-deposit invoices out of cash and serializes competing payments be
   await post('COL-C','1').expect(409,{ error:'REGISTER_CLOSED' });
   expect(await cash()).toContainEqual(expect.objectContaining({reference:ref,cashInSyp:'600.00'}));
 },120000);
+
+it('records one opening debt without a sale and credits cash only on collection', async () => {
+  const [day] = await db.sql<string>`SELECT to_jsonb(cash_day()) AS data`;
+  const info = {name:'Nour',phone:'+963900000011',openingDebtSyp:'150000.25'};
+  const ledger = async () => (await call('accountant','get',customers).expect(200)).body
+    .find((c:{phone:string}) => c.phone===info.phone);
+  const till = (await call('ops','post','/registers').send({name:'Opening cash test'}).expect(201)).body;
+  const balance = async () => (await call('accountant','get','/registers')).body
+    .find((r:{id:number}) => r.id===till.id).balanceSyp;
+  const before = (await call('accountant','get')).body;
+  await call('accountant','post',customers).send({...info, openingDebtSyp:'-1'}).expect(400);
+  await call('sales','post',customers).send(info).expect(403);
+  const {id} = (await call('accountant','post',customers).send(info).expect(201)).body;
+  expect(await ledger()).toMatchObject({dueSyp:'150000.25',invoices:[],opening:{collectedSyp:'0.00'}});
+  expect(await balance()).toBe('0.00');
+  expect((await call('accountant','get')).body).toEqual(before);
+  await call('ops','patch',customers+'/'+id).send({...info,active:true,name:'Changed'}).expect(409);
+  expect((await ledger()).name).toBe(info.name);
+  const post = (amountSyp:string, reference='OPEN-1', openingCustomerId=id) =>
+    call('accountant','post',customers+'/collections').send({openingCustomerId,amountSyp,day,registerId:till.id,reference});
+  await post('150001').expect(409);
+  await post('50000').expect(201);
+  await post('50000').expect(200);
+  await post('50001').expect(409);
+  expect(await balance()).toBe('50000.00');
+  expect(await ledger()).toMatchObject({dueSyp:'100000.25',opening:{collectedSyp:'50000.00',collections:[{reference:'OPEN-1'}]}});
+  await post('100000.25','OPEN-2').expect(201);
+  expect((await ledger()).dueSyp).toBe('0.00');
+  await post('1','OPEN-3').expect(409);
+  const remote = (await call('ops','post',customers,1).send(info).expect(201)).body;
+  await post('1','OPEN-4',remote.id).expect(404);
+  const existing = (await call('ops','post',customers).send({name:'Sara',phone:'+963900000010'}).expect(201)).body;
+  await call('ops','patch',customers+'/'+existing.id).send({name:'Sara',phone:existing.phone,active:true,openingDebtSyp:'500'}).expect(200);
+  await post('500','OPEN-5',existing.id).expect(201);
+},120000);

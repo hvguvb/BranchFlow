@@ -8,7 +8,7 @@ const day = z.iso.date().refine(value => !value.startsWith('0000'));
 const filters = z.strictObject({
   branchId: z.union([pathId, z.literal('company')]).optional(),
   entity: z.enum(['Branch','Employee','Category','Supplier','Product','Warehouse','Stock',
-    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment','Customer','Collection']).optional(),
+    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment','Customer','OpeningDebt','Collection']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
     'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED','AUTHORIZED','PAID']).optional(),
@@ -40,7 +40,8 @@ function pick(value: unknown, keys: string[]) {
 function present({ details, ...event }: Event, ops: boolean) {
   const fields: Record<string, string[]> = {
     Register: ['reference','amountSyp','category','day','name','openingSyp','expectedSyp','countedSyp','differenceSyp','note'],
-    Collection: ['reference','invoiceNo','registerId','collectionSyp'],
+    OpeningDebt: ['customerId','openingDebtSyp'],
+    Collection: ['customerId','reference','invoiceNo','registerId','collectionSyp'],
     Sale: ['customerId','depositSyp','invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
     Adjustment: ['warehouseId','productId','recorded','counted','reason','requestedById','requestedAt',
       'reviewedById','reviewedAt','before','after'],

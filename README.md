@@ -89,6 +89,8 @@ Run `npm run db:migrate` before using the configured API. Earlier received order
 
 In the demo, choose the Aleppo accountant, then **Customers**. Invoice `CR-1001` for Samer Ali totals 170,000 SYP. The 20,000 down payment and a 50,000 collection leave 100,000 due. Try a partial collection from an open register, then expand payment history. Only the local accountant can record a collection. Operations and the local accountant can create, edit or disable customers. Disabling a customer prevents new credit invoices while preserving past invoices and collections.
 
+When creating a customer, enter an optional **Opening debt (SYP)** for an existing unpaid balance. If you already created the customer, use **Edit customer** to add it once. Leave this field blank if the debt is already covered by BranchFlow invoices. The original balance stays in the customer record after settlement. Use **Record collection** on the opening debt for a full or partial payment. Only collections affect cash.
+
 In **Checkout**, sales staff or Operations can select **Credit invoice**, choose an active customer and enter a down payment, including zero. Use cash checkout for full payment. A printed invoice shows the original amount owed. The customer account shows the current balance. After a dropped response, retry the same operation without taking money again.
 
 A return reduces the unpaid balance of its own invoice first. The accountant sees the amount to deduct and any cash to refund separately. Even a debt-only return needs an open register for the settlement record. Cash activity includes only actual cash movements.

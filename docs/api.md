@@ -300,6 +300,10 @@ Under `/api/branches/:id/sales`, Operations and local accountants can access the
 | PATCH | `/customers/:id` | Send name, international phone and boolean `active`. Inactive accounts can still be settled. |
 | POST | `/customers/collections` | Local accountant only. Send `{"saleId":1,"registerId":1,"amountSyp":"1000.00","reference":"RC-1","day":"2026-12-31"}` with the current Damascus business date. |
 
+On creation or update, you can also send `"openingDebtSyp":"150000.00"` once. Omission or zero leaves the debt unchanged. A second positive opening returns 409 `OPENING_EXISTS` and rolls back any accompanying edits. Each customer has a nullable `opening` with the amount, date, collections and remaining debt. The account total includes the opening balance and all invoice balances.
+
+To post a collection against this debt, replace `saleId` with `openingCustomerId` set to the customer's ID. Exactly one of those fields is required. Both use the same reference, register, permissions and business-day checks. No sale, stock movement or cash receipt is created when the debt is entered.
+
 For credit, include `"credit":{"customerId":1,"depositSyp":"0.00"}` in the normal sale request. The down payment must be nonnegative and strictly below the discounted total. Omit the entire field for cash. A replay cannot change the tender or customer. Checkout lists active customer IDs, names and last four phone digits. The printed receipt retains the original name and down payment.
 
 A collection requires a positive amount at most equal to the current invoice debt. An identical retry of its reference returns 200, a new collection returns 201 and conflicting reuse returns 409. Receipts in the cash book include cash sales, down payments and collections on their transaction dates. The selling branch recognizes the sale only once.

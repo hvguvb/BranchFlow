@@ -65,6 +65,7 @@ model Branch {
 }
 
 model Employee {
+  openingDebts OpeningDebt[]
   collections Collection[]
   authorizedPayments SupplierPayment[] @relation("PaymentAuthorizer")
   settledPayments SupplierPayment[] @relation("PaymentSettler")
@@ -214,6 +215,7 @@ model Stock {
 }
 
 model Customer {
+  openingDebt OpeningDebt?
   id       Int     @id @default(autoincrement())
   name     String
   phone    String
@@ -226,16 +228,32 @@ model Customer {
   @@unique([branchId, phone])
 }
 
+model OpeningDebt {
+  customerId Int      @id
+  branchId   Int
+  actorId    Int
+  amountSyp  Decimal  @db.Decimal(18, 2)
+  recordedAt DateTime @default(now()) @db.Timestamptz(3)
+  customer   Customer @relation(fields: [customerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  actor      Employee @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  collections Collection[]
+
+  @@unique([customerId, branchId])
+}
+
 model Collection {
   id         Int      @id @default(autoincrement())
   branchId   Int
-  saleId     Int
+  saleId     Int?
+  openingCustomerId Int?
   registerId Int
   actorId    Int
   reference  String   @unique
   amountSyp  Decimal  @db.Decimal(18, 2)
   paidAt     DateTime @default(now()) @db.Timestamptz(3)
-  invoice    Sale     @relation(fields: [saleId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  openingDebt OpeningDebt? @relation(fields: [openingCustomerId, branchId], references: [customerId, branchId], onDelete: Restrict, onUpdate: Restrict)
+  @@index([openingCustomerId])
+  invoice    Sale?    @relation(fields: [saleId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
   register   Register @relation(fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
   actor      Employee @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 

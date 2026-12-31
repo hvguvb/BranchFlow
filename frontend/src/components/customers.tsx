@@ -10,33 +10,54 @@ import { Button } from './ui/button'
 import { today, type Register } from './cash'
 import { SoldAt } from './receipt'
 
-type Debt = {
-  id: number; invoiceNo: string; soldAt: string; totalSyp: string; depositSyp: string
-  collectedSyp: string; offsetSyp: string; dueSyp: string
+type Balance = {
+  totalSyp: string; collectedSyp: string; dueSyp: string
   collections: { reference: string; paidAt: string; register: string; amountSyp: string }[]
 }
-type Customer = { id: number; name: string; phone: string; active: boolean; dueSyp: string; invoices: Debt[] }
-type Action = { customer?: Customer; invoice?: Debt }
+type Debt = Balance & {
+  id: number; invoiceNo: string; soldAt: string; depositSyp: string; offsetSyp: string
+}
+type Opening = Balance & { recordedAt: string }
+type Customer = { id: number; name: string; phone: string; active: boolean; dueSyp: string; opening: Opening | null; invoices: Debt[] }
+type Action = { customer?: Customer; debt?: Debt | Opening }
 type Props = { path: string; accountant: boolean }
 const units = (value: string) => BigInt(value.replace('.', ''))
+
+function History({ rows }: { rows: Balance['collections'] }) {
+  const { t } = useTranslation()
+  if (!rows.length) return null
+  return <details><summary>{t('paymentHistory')}</summary>
+    {rows.map(p => <div key={p.reference} className="customer-heading py-2 text-sm">
+      <bdi>{p.reference}</bdi><SoldAt value={p.paidAt}/><bdi>{p.register}</bdi>
+      <strong><bdi>{number(p.amountSyp)}</bdi> {t('amount')}</strong>
+    </div>)}
+  </details>
+}
+
+function openingAmount(raw: string) {
+  const value = digits(raw.trim()).replaceAll('٬', ',')
+  return amount(/^\d{1,3}(,\d{3})+([.٫]\d{1,2})?$/.test(value) ? value.replaceAll(',', '') : value || '0')
+}
 
 function CustomerEditor({ path, action, close, done }: {
   path: string; action: Action; close: () => void; done: (receipt?: string) => void
 }) {
   const { t } = useTranslation()
-  const { customer, invoice } = action
+  const { customer, debt } = action
+  const opening = debt && 'recordedAt' in debt
   const [day] = useState(today)
   const [reference] = useState(() => 'RC-' + crypto.randomUUID().replaceAll('-', '').slice(0,16).toUpperCase())
   const [value, input] = useState('')
   const [pending, freeze] = useState<object>()
-  const title = invoice ? 'collect' : customer ? 'editCustomer' : 'newCustomer'
+  const title = debt ? 'collect' : customer ? 'editCustomer' : 'newCustomer'
   const url = path + '/customers'
   async function save(form: FormData) {
-    if (!invoice) {
+    if (!debt) {
       const raw = digits(String(form.get('phone'))).replace(/[\s()-]/g,'')
       const phone = raw.replace(/^00/,'+').replace(/^0(?=[1-9])/,'+963')
       if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new ApiError(400,'customerPhone')
-      const body = { name: String(form.get('name')).trim(), phone }
+      const body = { name: String(form.get('name')).trim(), phone,
+        ...(!customer?.opening && { openingDebtSyp: openingAmount(String(form.get('openingDebt') ?? '')) }) }
       if (customer) {
         await request(url + '/' + customer.id, undefined, { method:'PATCH', body:{...body, active:form.has('active')} })
       } else await request(url, undefined, { method:'POST', body })
@@ -44,8 +65,8 @@ function CustomerEditor({ path, action, close, done }: {
       return
     }
     const amountSyp = amount(value)
-    if (hundredths(amountSyp) <= 0n || hundredths(amountSyp) > units(invoice.dueSyp)) throw new ApiError(400,'COLLECTION_EXCEEDS')
-    const body = pending ?? { day, reference, saleId:invoice.id, registerId:Number(form.get('registerId')), amountSyp }
+    if (hundredths(amountSyp) <= 0n || hundredths(amountSyp) > units(debt.dueSyp)) throw new ApiError(400,'COLLECTION_EXCEEDS')
+    const body = pending ?? { day, reference, ...(opening ? { openingCustomerId:customer?.id } : { saleId:debt.id }), registerId:Number(form.get('registerId')), amountSyp }
     if (!pending && !form.get('registerId')) throw new ApiError(400,'pickRegister')
     try {
       const response = await request(url + '/collections', undefined, { method:'POST', body })
@@ -57,15 +78,15 @@ function CustomerEditor({ path, action, close, done }: {
       throw new ApiError(503,'collectionUnknown')
     }
   }
-  return <Editor title={title} submit={pending ? 'retry' : invoice ? 'collect' : 'save'} close={close} save={save}>
-    {invoice ? <>
-      <strong><bdi>{customer?.name} #{customer?.id}</bdi> · <bdi>{invoice.invoiceNo}</bdi></strong>
-      <div>{t('debt')} <strong><bdi>{number(invoice.dueSyp)}</bdi> {t('amount')}</strong></div>
+  return <Editor title={title} submit={pending ? 'retry' : debt ? 'collect' : 'save'} close={close} save={save}>
+    {debt ? <>
+      <strong><bdi>{customer?.name} #{customer?.id}</bdi> · <bdi>{opening ? t('openingDebt') : debt.invoiceNo}</bdi></strong>
+      <div>{t('debt')} <strong><bdi>{number(debt.dueSyp)}</bdi> {t('amount')}</strong></div>
       <fieldset disabled={!!pending} className="grid gap-4 min-w-0">
         <label>{t('collectionAmount')}<input required inputMode="decimal" dir="ltr" value={value}
           onChange={e => input(e.target.value)}/></label>
-        {invoice.dueSyp.split('.')[0].length <= 16 && <Button variant="outline"
-          onClick={() => input(invoice.dueSyp)}>{t('fullDue')}</Button>}
+        {debt.dueSyp.split('.')[0].length <= 16 && <Button variant="outline"
+          onClick={() => input(debt.dueSyp)}>{t('fullDue')}</Button>}
         <Data<Register[]> path={path + '/registers'}>{registers => {
           const open = registers.filter(r => !r.closedToday)
           return open.length ? <label>{t('register')}<select name="registerId" required defaultValue="">
@@ -73,7 +94,7 @@ function CustomerEditor({ path, action, close, done }: {
             {open.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label> : <p className="error">{t('noRegister')}</p>
         }}</Data>
-        <label key={value}><input type="checkbox" required/>{t('confirmCollection')}</label>
+        <label key={value}><input type="checkbox" required/>{t(opening ? 'confirmOpeningCollection' : 'confirmCollection')}</label>
       </fieldset>
       <small className="muted"><bdi>{reference}</bdi></small>
     </> : <>
@@ -81,6 +102,11 @@ function CustomerEditor({ path, action, close, done }: {
       <label>{t('phone')}<input name="phone" type="tel" dir="ltr" required maxLength={25} placeholder="+963 9XX XXX XXX"
         defaultValue={customer?.phone}/></label>
       <p className="muted text-sm">{t('customerPhone')}</p>
+      {!customer?.opening && <>
+        <label>{t('openingDebtInput')}<input name="openingDebt" inputMode="decimal" dir="ltr" placeholder="0"
+          aria-describedby="opening-help" maxLength={26}/></label>
+        <p id="opening-help" className="muted text-sm">{t('openingHelp')}</p>
+      </>}
       {customer && <label><input name="active" type="checkbox" defaultChecked={customer.active}/>{t('allowCredit')}</label>}
     </>}
   </Editor>
@@ -130,6 +156,17 @@ export function Customers({ path, accountant }: Props) {
                 <Button variant="outline" onClick={() => show({ customer:c })}><Pencil size={15}/>{t('editCustomer')}</Button>
               </div>
             </div>
+            {c.opening && <section className="credit-record opening-debt">
+              <div className="customer-heading">
+                <strong>{t('openingDebt')} <span className="muted text-sm inline-block"><SoldAt value={c.opening.recordedAt}/></span></strong>
+                {!units(c.opening.dueSyp) ? <strong>{t('paidInFull')}</strong> : accountant &&
+                  <Button onClick={() => show({customer:c,debt:c.opening!})}><Banknote size={18}/>{t('collect')}</Button>}
+              </div>
+              <dl>{(['totalSyp','collectedSyp','dueSyp'] as const).map((key,index) =>
+                <div key={key}><dt className="muted text-sm">{t(['originalOpening','collectionSyp','debt'][index])}</dt>
+                  <dd><strong><bdi>{number(c.opening![key])}</bdi> {t('amount')}</strong></dd></div>)}</dl>
+              <History rows={c.opening.collections}/>
+            </section>}
             {!!c.invoices.length && <button className="forgot mt-3" aria-expanded={expanded} onClick={() => select(expanded ? 0 : c.id)}>
               {t('invoices')} ({c.invoices.length}) {expanded ? '−' : '+'}
             </button>}
@@ -137,17 +174,12 @@ export function Customers({ path, accountant }: Props) {
               <div className="customer-heading">
                 <div><strong><bdi>{i.invoiceNo}</bdi></strong> <span className="muted text-sm inline-block"><SoldAt value={i.soldAt}/></span></div>
                 {!units(i.dueSyp) ? <strong>{t('paidInFull')}</strong> : accountant &&
-                  <Button onClick={() => show({customer:c,invoice:i})}><Banknote size={18}/>{t('collect')}</Button>}
+                  <Button onClick={() => show({customer:c,debt:i})}><Banknote size={18}/>{t('collect')}</Button>}
               </div>
               <dl>{(['totalSyp','depositSyp','collectedSyp','offsetSyp','dueSyp'] as const).map((key,index) =>
                 <div key={key}><dt className="muted text-sm">{t(['total','depositSyp','collectionSyp','offsetSyp','debt'][index])}</dt>
                   <dd><strong><bdi>{number(i[key])}</bdi> {t('amount')}</strong></dd></div>)}</dl>
-              {!!i.collections.length && <details><summary>{t('paymentHistory')}</summary>
-                {i.collections.map(p => <div key={p.reference} className="customer-heading py-2 text-sm">
-                  <bdi>{p.reference}</bdi><SoldAt value={p.paidAt}/><bdi>{p.register}</bdi>
-                  <strong><bdi>{number(p.amountSyp)}</bdi> {t('amount')}</strong>
-                </div>)}
-              </details>}
+              <History rows={i.collections}/>
             </div>)}
           </article>
         })}
