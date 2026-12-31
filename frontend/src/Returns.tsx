@@ -44,10 +44,11 @@ function Card({ ticket, path, done }: { ticket: Ticket; path: string; done: (res
     </table>
     <div className="return-footer">
       {ticket.status !== 'REQUESTED' && <div>{t('refundSyp')} <strong>{number(ticket.refundSyp)} {t('amount')}</strong></div>}
+      {ticket.cashRefundSyp && <div>{t('cashRefund')} <strong>{number(ticket.cashRefundSyp)} {t('amount')}</strong></div>}
       {empty && <p className="muted text-sm">{t('NOTHING_RECEIVED')}</p>}
       <div className="flex flex-wrap gap-2 ms-auto">
         {ticket.status === 'REQUESTED' ? <Button onClick={() => edit('inspectReturn')}>{t('inspectReturn')}</Button>
-          : ticket.status === 'APPROVED' ? <Button onClick={() => edit('payReturn')}>{t('payReturn')}</Button>
+          : ticket.status === 'APPROVED' ? <Button onClick={() => edit('payReturn')}>{t(ticket.cashRefundSyp ? 'settleCredit' : 'payReturn')}</Button>
           : <>
             <Button variant="outline" onClick={() => edit('rejectReturn')}>{t('rejectReturn')}</Button>
             {!empty && <Button onClick={() => edit('approveReturn')}>{t('approveReturn')}</Button>}

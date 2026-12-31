@@ -53,7 +53,7 @@ export function Review({ path, ticket, action, close, done }: {
     if (action === 'payReturn') {
       const registerId = Number(form.get('registerId'))
       if (!registerId) throw new ApiError(400, 'pickRegister')
-      return { url: base + '/refund', method: 'POST', body: { registerId, paymentRef } }
+      return { url: base + '/refund', method: 'POST', body: { registerId, paymentRef, expectedCashSyp: ticket.cashRefundSyp } }
     }
     return { url: base + '/review', method: 'PATCH',
       body: { decision: action === 'approveReturn' ? 'APPROVED' : 'REJECTED' } }
@@ -64,9 +64,9 @@ export function Review({ path, ticket, action, close, done }: {
       const response = await request(operation.url, undefined, operation)
       const result = await response.json()
       const message = {
-        inspectReturn: 'inspectionSent', approveReturn: 'reviewApproved', rejectReturn: 'reviewRejected', payReturn: 'refundPaid',
+        inspectReturn: 'inspectionSent', approveReturn: 'reviewApproved', rejectReturn: 'reviewRejected', payReturn: ticket.cashRefundSyp ? 'creditSettled' : 'refundPaid',
       }[action]
-      done({ reference: ticket.reference, message, paymentRef: result.paymentRef, refundSyp: result.refundSyp })
+      done({ reference: ticket.reference, message, paymentRef: result.paymentRef, refundSyp: result.cashRefundSyp ?? result.refundSyp })
     } catch (e) {
       if (e instanceof ApiError && e.status < 500 && e.code) {
         if (e.code === 'STOCK_OUT_OF_RANGE') throw new ApiError(409, 'refundStockLimit')
@@ -76,7 +76,8 @@ export function Review({ path, ticket, action, close, done }: {
       throw new ApiError(503, action === 'payReturn' ? 'uncertainRefund' : 'uncertainReturn')
     }
   }
-  return <Editor title={action} submit={retry ? 'retry' : action === 'inspectReturn' ? 'submitInspection' : action}
+  const title = action === 'payReturn' && ticket.cashRefundSyp ? 'settleCredit' : action
+  return <Editor title={title} submit={retry ? 'retry' : action === 'inspectReturn' ? 'submitInspection' : title}
     danger={action === 'rejectReturn'} close={close} save={save}>
     <div><strong><bdi>{ticket.reference}</bdi></strong>
       <p className="muted text-sm">{t('invoiceNo')} <bdi>{ticket.invoiceNo}</bdi> · {t('warehouse')} #{ticket.warehouseId}</p>
@@ -93,6 +94,10 @@ export function Review({ path, ticket, action, close, done }: {
         </div>)}
         <p className="return-total">{t('refundSyp')} <strong>{number(ticket.refundSyp)} {t('amount')}</strong></p>
         {action === 'payReturn' ? <>
+          {ticket.cashRefundSyp && <div className="grid gap-2">
+            <span>{t('offsetSyp')} <bdi>{number(ticket.offsetSyp!)}</bdi> {t('amount')}</span>
+            <strong>{t('cashRefund')} <bdi>{number(ticket.cashRefundSyp)}</bdi> {t('amount')}</strong>
+          </div>}
           <Data<Choice[]> path={path + '/registers'}>{choices => choices.length ?
             <label>{t('register')}<select name="registerId" required defaultValue="">
               <option value="" disabled>{t('pickRegister')}</option>
@@ -100,7 +105,7 @@ export function Review({ path, ticket, action, close, done }: {
             </select></label> : <p className="error">{t('noRefundRegister')}</p>}
           </Data>
           <div className="muted text-sm">{t('paymentRef')} <bdi>{paymentRef}</bdi></div>
-          <label><input required type="checkbox"/>{t('confirmCashRefund')}</label>
+          <label><input required type="checkbox"/>{t(ticket.cashRefundSyp && !/[1-9]/.test(ticket.cashRefundSyp) ? 'confirmOffset' : 'confirmCashRefund')}</label>
         </> : <p className="muted">{t(action === 'rejectReturn' ? 'rejectReturnHint' : 'approveReturnHint')}</p>}
       </>}
     </fieldset>

@@ -1,6 +1,7 @@
 import express, { type Response } from 'express';
 import { z } from 'zod';
 import { canReadBranch, canReviewSales, canSell, isOperations, type Employee } from './permissions.ts';
+import { customerRoutes } from './customers.ts';
 import { cashRoutes } from './cash.ts';
 import { repository, type Sql } from './repository.ts';
 import { amount, displayName, id, pathId, reference } from './validation.ts';
@@ -10,6 +11,7 @@ const line = z.strictObject({
   productId: id, quantity: id, discountSyp: amount.default('0'), expectedPriceSyp: amount.optional(),
 });
 const checkout = z.strictObject({
+  credit: z.strictObject({ customerId: id, depositSyp: amount }).optional(),
   invoiceNo: reference, warehouseId: id, registerId: id,
   lines: z.array(line).min(1).max(100)
     .refine(lines => new Set(lines.map(item => item.productId)).size === lines.length),
@@ -18,6 +20,7 @@ const history = z.strictObject({ invoiceNo: reference.optional(), beforeId: path
 const statusCodes = {
   FORBIDDEN: 403, BRANCH_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, REGISTER_CLOSED: 409, WAREHOUSE_NOT_FOUND: 404,
   PRODUCT_NOT_FOUND: 404, INVALID_REQUEST: 400, INVALID_DISCOUNT: 400,
+  CUSTOMER_NOT_FOUND: 404, INVALID_DEPOSIT: 400,
   INVOICE_CONFLICT: 409, REGISTER_EXISTS: 409, INSUFFICIENT_STOCK: 409, PRICE_CHANGED: 409,
 };
 type Failure = { error: keyof typeof statusCodes };
@@ -39,6 +42,7 @@ export function salesRoutes(sql: Sql) {
     next();
   });
   router.use(express.json({ limit: '24kb' }));
+  router.use('/customers', customerRoutes(sql));
   router.use('/cash', cashRoutes(sql));
 
   router.get('/registers', async (_req, res) => {
@@ -77,7 +81,9 @@ export function salesRoutes(sql: Sql) {
       JOIN "Product" p ON p.id=s."productId"
       WHERE w."branchId"=${home} AND w."archivedAt" IS NULL AND p.active AND s.available>0
       ORDER BY w.id,p.id`;
-    res.json({ registers, products });
+    const customers = await sql`SELECT jsonb_build_object('id',id,'name',name,'lastFour',right(phone,4)) AS data
+      FROM "Customer" WHERE active AND "branchId"=${home} ORDER BY name,id`;
+    res.json({ registers, products, customers });
   });
 
   router.post('/', async (req, res) => {
@@ -85,7 +91,7 @@ export function salesRoutes(sql: Sql) {
     if (!canSell(actor, res.locals.branch)) return forbidden(res);
     const body = checkout.safeParse(req.body);
     if (!body.success) return invalid(res);
-    const { invoiceNo, warehouseId, registerId, lines } = body.data;
+    const { invoiceNo, warehouseId, registerId, lines, credit } = body.data;
     if (!isOperations(actor) && lines.some(item => /[1-9]/.test(item.discountSyp))) return forbidden(res);
     // Keep the quoted prices locked through posting in the same statement.
     // A replay must return the original snapshot even after a catalog edit.
@@ -100,8 +106,9 @@ export function salesRoutes(sql: Sql) {
       SELECT CASE WHEN NOT EXISTS (SELECT FROM "Sale" WHERE "invoiceNo"=${invoiceNo})
         AND EXISTS (SELECT FROM prices WHERE "priceSyp"<>"expectedPriceSyp")
         THEN jsonb_build_object('error','PRICE_CHANGED')
-        ELSE checkout_sale(${actor.id}::int,${res.locals.branch}::int,${warehouseId}::int,${registerId}::int,
-          ${invoiceNo}::text,items) END AS data FROM basket`;
+        ELSE sell_invoice(${actor.id}::int,${res.locals.branch}::int,${warehouseId}::int,${registerId}::int,
+          ${invoiceNo}::text,items,nullif(${credit?.customerId ?? 0}::int,0),
+          nullif(${credit?.depositSyp ?? ''}::text,'')::numeric) END AS data FROM basket`;
     if (!result) throw new Error('Missing checkout result');
     if ('error' in result) return res.status(statusCodes[result.error]).json(result);
     res.status(result.created ? 201 : 200).json(result.invoice);
@@ -113,7 +120,7 @@ export function salesRoutes(sql: Sql) {
     if (!query.success) return invalid(res);
     const { invoiceNo = '', beforeId = 0 } = query.data;
     res.json(await sql`SELECT jsonb_build_object('id',s.id,'invoiceNo',s."invoiceNo",'soldAt',s."soldAt",
-      'soldById',s."soldById",'registerId',s."registerId",'warehouseId',s."warehouseId",
+      'credit',s."customerId" IS NOT NULL,'soldById',s."soldById",'registerId',s."registerId",'warehouseId',s."warehouseId",
       'totalSyp',sum(l.quantity*l."unitPriceSyp"-l."discountSyp")::text) AS data
       FROM "Sale" s JOIN "SaleLine" l ON l."saleId"=s.id
       WHERE s."branchId"=${res.locals.branch} AND (${invoiceNo}::text='' OR s."invoiceNo"=${invoiceNo})

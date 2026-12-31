@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Printer, Plus, ArrowLeft } from 'lucide-react'
 import { Button } from './ui/button'
+import { decimal, hundredths } from '../money'
 import { number } from './data'
 import { Brand } from './common'
 
 export type Sale = {
+  credit?: boolean; customerId?: number; customerName?: string; depositSyp?: string
   id: number; invoiceNo: string; registerId: number; warehouseId: number; soldAt: string; soldById: number; totalSyp: string
 }
 export type Invoice = Sale & {
@@ -38,7 +40,7 @@ export function Receipt({ invoice, next, issued }: { invoice: Invoice; next: () 
     <article className="panel receipt">
       <div className="receipt-header">
         <Brand/>
-        <div><h2>{t('cashInvoice')}</h2><strong><bdi>{invoice.invoiceNo}</bdi></strong></div>
+        <div><h2>{t(invoice.customerId ? 'creditInvoice' : 'cashInvoice')}</h2><strong><bdi>{invoice.invoiceNo}</bdi></strong></div>
       </div>
       <div className="receipt-info">
         <SoldAt value={invoice.soldAt}/>
@@ -56,6 +58,11 @@ export function Receipt({ invoice, next, issued }: { invoice: Invoice; next: () 
         </tr>)}</tbody>
       </table>
       <Totals gross={invoice.grossSyp} discount={invoice.discountSyp} total={invoice.totalSyp}/>
+      {invoice.customerId && invoice.depositSyp && <div className="grid gap-2 mt-4">
+        <strong>{t('customer')} · <bdi>{invoice.customerName} #{invoice.customerId}</bdi></strong>
+        <span>{t('depositSyp')} <bdi>{number(invoice.depositSyp)}</bdi> {t('amount')}</span>
+        <strong>{t('originalDebt')} <bdi>{number(decimal(BigInt(invoice.totalSyp.replace('.', '')) - hundredths(invoice.depositSyp)))}</bdi> {t('amount')}</strong>
+      </div>}
     </article>
   </div>
 }

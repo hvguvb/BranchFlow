@@ -51,6 +51,7 @@ enum MovementKind {
 }
 
 model Branch {
+  customers Customer[]
   id         Int             @id @default(autoincrement())
   code       String          @unique
   name       String
@@ -64,6 +65,7 @@ model Branch {
 }
 
 model Employee {
+  collections Collection[]
   authorizedPayments SupplierPayment[] @relation("PaymentAuthorizer")
   settledPayments SupplierPayment[] @relation("PaymentSettler")
   purchases PurchaseOrder[] @relation("OrderCreator")
@@ -134,6 +136,7 @@ model Warehouse {
 }
 
 model Register {
+  collections Collection[]
   supplierPayments SupplierPayment[]
   id         Int      @id @default(autoincrement())
   branchId   Int
@@ -210,7 +213,45 @@ model Stock {
   @@index([productId])
 }
 
+model Customer {
+  id       Int     @id @default(autoincrement())
+  name     String
+  phone    String
+  active   Boolean @default(true)
+  branchId Int
+  branch   Branch  @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sales    Sale[]
+
+  @@unique([id, branchId])
+  @@unique([branchId, phone])
+}
+
+model Collection {
+  id         Int      @id @default(autoincrement())
+  branchId   Int
+  saleId     Int
+  registerId Int
+  actorId    Int
+  reference  String   @unique
+  amountSyp  Decimal  @db.Decimal(18, 2)
+  paidAt     DateTime @default(now()) @db.Timestamptz(3)
+  invoice    Sale     @relation(fields: [saleId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  register   Register @relation(fields: [registerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  actor      Employee @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([saleId])
+  @@index([registerId])
+  @@index([branchId, paidAt])
+}
+
 model Sale {
+  customerId   Int?
+  customerName String?
+  depositSyp   Decimal? @db.Decimal(18, 2)
+  customer     Customer? @relation(fields: [customerId, branchId], references: [id, branchId], onDelete: Restrict, onUpdate: Restrict)
+  collections  Collection[]
+  @@unique([id, branchId])
+  @@index([customerId])
   id          Int             @id @default(autoincrement())
   invoiceNo   String          @unique
   branchId    Int
@@ -297,6 +338,7 @@ model ReturnLine {
 }
 
 model Refund {
+  offsetSyp Decimal @default(0) @db.Decimal(32, 2)
   id         Int           @id @default(autoincrement())
   returnId   Int           @unique
   branchId   Int

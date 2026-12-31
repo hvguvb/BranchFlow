@@ -47,15 +47,10 @@ export function cashRoutes(sql: Sql) {
         SELECT ${day}::date::timestamp AT TIME ZONE 'Asia/Damascus' AS start_at,
           (${day}::date + 1)::timestamp AT TIME ZONE 'Asia/Damascus' AS end_at
       ), movements AS (
-        SELECT s."soldAt" AS stamp, s."registerId" AS till, s."invoiceNo" AS ref,
-          sum(l.quantity*l."unitPriceSyp"-l."discountSyp") AS incoming, 0::numeric AS outgoing,
-          0::numeric AS expense, 0::numeric AS supplier_paid, ''::text AS category, ''::text AS memo
-        FROM "Sale" s JOIN "SaleLine" l ON l."saleId"=s.id CROSS JOIN bounds
-        WHERE s."branchId"=${home} AND s."soldAt">=start_at AND s."soldAt"<end_at GROUP BY s.id
-        UNION ALL
-        SELECT f."paidAt", f."registerId", f."paymentRef", 0::numeric, sum(l."refundSyp"), 0::numeric, 0::numeric, '', ''
-        FROM "Refund" f JOIN "ReturnLine" l ON l."returnId"=f."returnId" CROSS JOIN bounds
-        WHERE f."branchId"=${home} AND f."paidAt">=start_at AND f."paidAt"<end_at GROUP BY f.id
+        SELECT stamp,"registerId" AS till,ref,incoming,outgoing,0::numeric AS expense,0::numeric AS supplier_paid,
+          ''::text AS category,CASE WHEN collection THEN ${lang === 'ar' ? 'تحصيل من عميل' : 'Customer collection'}::text ELSE '' END AS memo
+        FROM "CustomerCash" CROSS JOIN bounds
+        WHERE "branchId"=${home} AND stamp>=start_at AND stamp<end_at
         UNION ALL
         SELECT e."paidAt", e."registerId", e.reference, 0::numeric, 0::numeric, e."amountSyp", 0::numeric, e.category, e.note
         FROM "CashExpense" e CROSS JOIN bounds

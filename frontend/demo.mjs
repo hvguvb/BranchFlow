@@ -36,7 +36,7 @@ try {
   })
   web = await createServer({
     root: fileURLToPath(new URL('.', import.meta.url)), mode: 'demo',
-    server: { proxy: { '/api': target, '/health': target } },
+    server: { strictPort: false, proxy: { '/api': target, '/health': target } },
   })
   if (!stopping) {
     await web.listen()

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Building2, Plus, ReceiptText, RefreshCw, Search, ShoppingCart, Wallet, BookOpen } from 'lucide-react'
+import { Building2, Plus, ReceiptText, RefreshCw, Search, ShoppingCart, Wallet, BookOpen, Users } from 'lucide-react'
 import { ApiError, get, request, type Employee } from './api'
 import { amount } from './money'
 import { Data, Empty, number } from './components/data'
@@ -9,6 +9,7 @@ import { Button } from './components/ui/button'
 import { Editor } from './components/editor'
 import type { Branch } from './components/management-dialog'
 import { Receipt, SoldAt, type Invoice, type Sale } from './components/receipt'
+import { Customers } from './components/customers'
 import { Checkout, type Options } from './components/checkout'
 import { Cashbook, CashCount, Expense, LastCount, type Register } from './components/cash'
 import './inventory-setup.css'
@@ -102,7 +103,7 @@ function Invoices({ path, reviewAll }: { path: string; reviewAll: boolean }) {
       {!sales.length ? <Empty/> : <table className="catalog-table">
         <thead><tr>{['invoiceNo','when','register','seller','total','actions'].map(k => <th key={k}>{t(k)}</th>)}</tr></thead>
         <tbody>{sales.map(row => <tr key={row.id}>
-          <td><strong><bdi>{row.invoiceNo}</bdi></strong></td>
+          <td><strong><bdi>{row.invoiceNo}</bdi></strong>{row.credit && <div className="muted text-sm">{t('creditInvoice')}</div>}</td>
           <td data-field={t('when')}><SoldAt value={row.soldAt}/></td>
           <td data-field={t('register')}>#{row.registerId}</td>
           <td data-field={t('seller')}>#{row.soldById}</td>
@@ -118,7 +119,7 @@ function Invoices({ path, reviewAll }: { path: string; reviewAll: boolean }) {
   </section>
 }
 
-const sections = { checkout: ShoppingCart, cashbook: BookOpen, registers: Wallet, invoices: ReceiptText }
+const sections = { checkout: ShoppingCart, cashbook: BookOpen, registers: Wallet, invoices: ReceiptText, customers: Users }
 type Section = keyof typeof sections
 
 function Desk({ user, branchId, branches, selectBranch }: {
@@ -152,6 +153,7 @@ function Desk({ user, branchId, branches, selectBranch }: {
     </label>}
     <div className="catalog-switch">
       {(Object.keys(sections) as Section[]).map(tab => {
+        if (tab === 'customers' && !ops && !accountant) return null
         if (tab === 'checkout' && !seller) return null
         if ((tab === 'registers' || tab === 'cashbook') && !manager && !accountant) return null
         const Icon = sections[tab]
@@ -164,6 +166,7 @@ function Desk({ user, branchId, branches, selectBranch }: {
     </div>
     <div key={version}>
       {invoice ? <Receipt invoice={invoice} issued next={() => change('checkout')}/>
+        : section === 'customers' ? <Customers path={path} accountant={accountant}/>
         : section === 'cashbook' ? <Cashbook path={path + '/cash'}/>
         : section === 'registers' ? <Registers path={path} manager={manager} accountant={accountant}/>
         : section === 'invoices' ? <Invoices path={path} reviewAll={manager || accountant}/>

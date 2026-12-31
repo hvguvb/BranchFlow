@@ -8,7 +8,7 @@ const day = z.iso.date().refine(value => !value.startsWith('0000'));
 const filters = z.strictObject({
   branchId: z.union([pathId, z.literal('company')]).optional(),
   entity: z.enum(['Branch','Employee','Category','Supplier','Product','Warehouse','Stock',
-    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment']).optional(),
+    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment','Customer','Collection']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
     'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED','AUTHORIZED','PAID']).optional(),
@@ -40,7 +40,8 @@ function pick(value: unknown, keys: string[]) {
 function present({ details, ...event }: Event, ops: boolean) {
   const fields: Record<string, string[]> = {
     Register: ['reference','amountSyp','category','day','name','openingSyp','expectedSyp','countedSyp','differenceSyp','note'],
-    Sale: ['invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
+    Collection: ['reference','invoiceNo','registerId','collectionSyp'],
+    Sale: ['customerId','depositSyp','invoiceNo','warehouseId','registerId','grossSyp','discountSyp','totalSyp'],
     Adjustment: ['warehouseId','productId','recorded','counted','reason','requestedById','requestedAt',
       'reviewedById','reviewedAt','before','after'],
     SupplierPayment: ['reference','registerId', ...(ops ? ['paymentSyp'] : [])],
@@ -49,7 +50,7 @@ function present({ details, ...event }: Event, ops: boolean) {
     ReturnRequest: ['reference','invoiceNo', ...(ops ? ['sellingBranchId','receivingBranchId','warehouseId'] : [])],
   };
   const snapshots: Record<string, string[]> = {
-    Employee: ['name','roles','active'], Branch: ['name','code'], Warehouse: ['name'],
+    Customer: ['name','active'], Employee: ['name','roles','active'], Branch: ['name','code'], Warehouse: ['name'],
     Product: ['name','sku','priceSyp','categoryId','active'], Supplier: ['name'], Category: ['name'],
     Stock: ['productId','warehouseId','available','damaged','lowThreshold'],
   };
@@ -83,9 +84,9 @@ export function auditRoutes(sql: Sql) {
     const rows = await sql<Event>`
       WITH visible AS (
         SELECT a.*, b.name AS branch, e.name AS actor, e.id AS visible_actor,
-          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder','SupplierPayment') THEN a.details->>'reference' END AS ref,
-          CASE WHEN a.entity IN ('Sale','ReturnRequest') THEN a.details->>'invoiceNo' END AS invoice,
-          CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register')
+          CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder','SupplierPayment','Collection') THEN a.details->>'reference' END AS ref,
+          CASE WHEN a.entity IN ('Sale','ReturnRequest','Collection') THEN a.details->>'invoiceNo' END AS invoice,
+          CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register','Customer')
             THEN coalesce(a.details->'after'->>'name',a.details->'before'->>'name',a.details->>'name') END AS subject
         FROM "AuditEvent" a LEFT JOIN "Branch" b ON b.id=a."branchId"
         LEFT JOIN "Employee" e ON e.id=a."actorId" AND (${Number(ops)}=1 OR e."branchId"=a."branchId")

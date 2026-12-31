@@ -18,7 +18,8 @@ const inspection = z.strictObject({
   })).min(1).max(100).refine(distinct),
 });
 const review = z.strictObject({ decision: z.enum(['APPROVED', 'REJECTED']) });
-const payment = z.strictObject({ registerId: id, paymentRef: reference });
+const payment = z.strictObject({ registerId: id, paymentRef: reference,
+  expectedCashSyp: z.string().regex(/^\d{1,30}(\.\d{1,2})?$/).optional() });
 const queue = z.strictObject({
   status: z.enum(['REQUESTED', 'INSPECTED', 'APPROVED']), afterId: pathId.optional(),
 });
@@ -29,7 +30,7 @@ const statusCodes = {
   FORBIDDEN: 403, INVALID_REQUEST: 400, INVALID_INSPECTION: 400, NOTHING_RECEIVED: 409,
   RETURN_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404, INVOICE_LINE_NOT_FOUND: 404,
   WAREHOUSE_NOT_FOUND: 404, REGISTER_NOT_FOUND: 404, REGISTER_CLOSED: 409, RETURN_CONFLICT: 409,
-  RETURN_STATE_CONFLICT: 409, RETURN_QUANTITY_EXCEEDED: 409, PAYMENT_CONFLICT: 409,
+  REFUND_CHANGED: 409, RETURN_STATE_CONFLICT: 409, RETURN_QUANTITY_EXCEEDED: 409, PAYMENT_CONFLICT: 409,
   PRODUCT_ARCHIVED: 409, STOCK_OUT_OF_RANGE: 409, REFUND_OUT_OF_RANGE: 409,
 };
 type Result = { id: number; replay?: boolean } | { error: keyof typeof statusCodes };
@@ -101,11 +102,16 @@ export function returnRoutes(sql: Sql) {
           'quantity',r.quantity) || CASE WHEN q.status='REQUESTED' THEN '{}'::jsonb ELSE
             jsonb_build_object('received',r.received,'condition',r.condition,'refundSyp',r."refundSyp"::text)
           END ORDER BY l.id)) || CASE WHEN q.status='REQUESTED' THEN '{}'::jsonb ELSE
-          jsonb_build_object('refundSyp',sum(r."refundSyp")::text) END AS data
+          jsonb_build_object('refundSyp',sum(r."refundSyp")::text) END ||
+          CASE WHEN q.status='APPROVED' AND d.id IS NOT NULL THEN jsonb_build_object(
+            'offsetSyp',least(sum(r."refundSyp"),d."dueSyp")::text,
+            'cashRefundSyp',greatest(sum(r."refundSyp")-d."dueSyp",0.00)::text)
+          ELSE '{}'::jsonb END AS data
       FROM "ReturnRequest" q JOIN "Sale" s ON s.id=q."saleId"
+      LEFT JOIN "Receivable" d ON d.id=s.id
       JOIN "ReturnLine" r ON r."returnId"=q.id JOIN "SaleLine" l ON l.id=r."saleLineId"
       WHERE q."branchId"=${res.locals.home} AND q.status=${status}::"ReturnStatus" AND q.id>${afterId}
-      GROUP BY q.id,s."invoiceNo" ORDER BY q.id LIMIT 50`);
+      GROUP BY q.id,s."invoiceNo",d.id,d."dueSyp" ORDER BY q.id LIMIT 50`);
   });
 
   router.post('/', requireRole('SALES_STAFF'), async (req, res) => {
@@ -136,7 +142,7 @@ export function returnRoutes(sql: Sql) {
     if (!body.success) return invalid(res);
     const [result] = await sql<Result>`SELECT pay_return(${res.locals.actor.id}::int,
       ${res.locals.home}::int,${res.locals.target}::int,${body.data.registerId}::int,
-      ${body.data.paymentRef}::text) AS data`;
+      ${body.data.paymentRef}::text,nullif(${body.data.expectedCashSyp ?? ''}::text,'')::numeric) AS data`;
     return send(res, result, 201);
   });
   return router;

@@ -85,6 +85,16 @@ Try Aleppo in the demo. Order `PO-1003` has 580,000 SYP received, 100,000 paid a
 
 Run `npm run db:migrate` before using the configured API. Earlier received orders start with their full amount outstanding if no supplier payments are recorded. Reconcile any amounts settled outside BranchFlow before authorizing payments.
 
+### Customers and credit sales
+
+In the demo, choose the Aleppo accountant, then **Customers**. Invoice `CR-1001` for Samer Ali totals 170,000 SYP. The 20,000 down payment and a 50,000 collection leave 100,000 due. Try a partial collection from an open register, then expand payment history. Only the local accountant can record a collection. Operations and the local accountant can create, edit or disable customers. Disabling a customer prevents new credit invoices while preserving past invoices and collections.
+
+In **Checkout**, sales staff or Operations can select **Credit invoice**, choose an active customer and enter a down payment, including zero. Use cash checkout for full payment. A printed invoice shows the original amount owed. The customer account shows the current balance. After a dropped response, retry the same operation without taking money again.
+
+A return reduces the unpaid balance of its own invoice first. The accountant sees the amount to deduct and any cash to refund separately. Even a debt-only return needs an open register for the settlement record. Cash activity includes only actual cash movements.
+
+Run `npm run db:migrate` before starting the configured API. Existing sales remain cash invoices.
+
 ### Cash sales and invoices
 
 Open **Sales & invoices**. A branch manager or Operations can use **Registers** to record opening cash once and review each register's current SYP balance. Each demo branch has a register ready to use.

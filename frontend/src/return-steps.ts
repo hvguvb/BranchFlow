@@ -12,6 +12,7 @@ export type Item = { saleLineId: number; sku: string; name: string }
 export type RequestedLine = Item & { quantity: number }
 export type InspectedLine = RequestedLine & { received: number; condition: 'SELLABLE' | 'DAMAGED'; refundSyp: string }
 export type Ticket = {
+  offsetSyp?: string; cashRefundSyp?: string
   id: number; reference: string; invoiceNo: string; warehouseId: number; requestedAt: string
 } & ({ status: 'REQUESTED'; lines: RequestedLine[] } |
   { status: 'INSPECTED' | 'APPROVED'; lines: InspectedLine[]; refundSyp: string })

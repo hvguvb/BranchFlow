@@ -32,7 +32,7 @@ erDiagram
 
 A sale is a completed invoice. The [checkout migration](../prisma/migrations/202612280001_sales/migration.sql) stores SKU, product name, unit price, unit cost and total discount per line. Earlier invoices receive the product labels available when the migration runs. PostgreSQL computes SYP totals as decimals and returns strings. A return line references both its request and original invoice line using the same sale ID.
 
-Checkout locks the active seller, checks permissions, then serializes retries on the invoice number. It compares the branch, seller, warehouse, register and sorted lines with any existing sale before inspecting stock. Each new checkout locks products and balances in product ID order. The invoice, movements, available quantities and audit event commit together. Register balances derive from opening cash plus sales after discounts minus refunds issued at that register. Receipts and their audit records exclude costs and profit.
+Checkout locks the active seller, checks permissions, then serializes retries on the invoice number. It compares the branch, seller, warehouse, register and sorted lines with any existing sale before inspecting stock. Each new checkout locks products and balances in product ID order. The invoice, movements, available quantities and audit event commit together. Register balances include opening cash, cash sales, down payments and collections, less actual cash refunds, expenses and paid supplier vouchers. Receipts and their audit records exclude costs and profit.
 
 ### Stock and inventory movements
 
@@ -55,7 +55,7 @@ Each warehouse has one stock row per stocked product. Available and damaged quan
 | Organization and access | Branch, Employee, EmployeeRole, Session, Warehouse, Register |
 | Catalog | Product, Category, Supplier, ProductSupplier |
 | Inventory | Stock, StockMovement, Adjustment, Transfer, TransferLine |
-| Checkout and returns | Sale, SaleLine, ReturnRequest, ReturnLine, Refund |
+| Checkout and returns | Customer, Sale, SaleLine, Collection, ReturnRequest, ReturnLine, Refund |
 | Audit | AuditEvent |
 
 ## Enforcement boundaries
@@ -100,6 +100,8 @@ In-transit totals derive from open transfer lines. Confirmation locks the transf
 The [purchase migration](../prisma/migrations/202612300003_purchases/migration.sql) stores the supplier name, SKUs, product names, quantities and exact SYP unit costs at order time. Only Operations receives costs and totals. Audit snapshots exclude both. The reference serializes retries. Stock and movement writes use the locked order and a unique purchase line link. Archiving an open order's warehouse or branch is blocked until cancellation or receipt. Receiving stock does not revalue existing inventory, update the catalog, or debit a register.
 
 ### Supplier payments
+
+The [customer credit migration](../prisma/migrations/202612310001_customer_credit/migration.sql) derives the receivable for each credit invoice from its discounted lines, less the down payment, subsequent collections and completed return offsets. Collections and refunds lock the same original sale. A refund in another branch offsets the original invoice while only the cash remainder leaves the receiving register. The CustomerCash view feeds both register balances and cash activity. A collection never creates a second sale. An outstanding receivable prevents branch archival.
 
 The [supplier payments migration](../prisma/migrations/202612300004_supplier_payments/migration.sql) derives PurchaseBalance from received lines and paid vouchers separately. It locks the purchase before changing a voucher and serializes paid movements with register closing. A unique partial index enforces a single active voucher per order. A completed payment updates the derived register balance and the cash report. It leaves purchase line costs, inventory, gross profit and operating expenses unchanged. Unpaid supplier debt blocks branch archiving.
 

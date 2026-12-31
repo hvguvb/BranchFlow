@@ -289,6 +289,23 @@ Use `/api/branches/:branchId/payables`. Operations can choose any active branch.
 
 The order must be received. Only one voucher may be AUTHORIZED per order. A PAID voucher reduces both cash and debt. CANCELLED vouchers remain in history. Posting requires an open register in the receiving branch and sufficient cash. Never submit an amount on the payment route. A first authorization returns 201. Exact retries by the same actor return 200 with `replay: true`. Conflicting references, duplicate pending authorizations, overpayments, closed vouchers, insufficient cash and stale days return 409. A missing or out-of-scope voucher returns 404 after role and branch checks.
 
+## Customers and credit
+
+Under `/api/branches/:id/sales`, Operations and local accountants can access the following customer records. Phone numbers are unique per branch.
+
+| Method | Path | Body or result |
+| --- | --- | --- |
+| GET | `/customers` | Accounts with contact details, balance, invoices, down payments, collections and credits from returns. |
+| POST | `/customers` | `{"name":"Rami","phone":"+963900000001"}` |
+| PATCH | `/customers/:id` | Send name, international phone and boolean `active`. Inactive accounts can still be settled. |
+| POST | `/customers/collections` | Local accountant only. Send `{"saleId":1,"registerId":1,"amountSyp":"1000.00","reference":"RC-1","day":"2026-12-31"}` with the current Damascus business date. |
+
+For credit, include `"credit":{"customerId":1,"depositSyp":"0.00"}` in the normal sale request. The down payment must be nonnegative and strictly below the discounted total. Omit the entire field for cash. A replay cannot change the tender or customer. Checkout lists active customer IDs, names and last four phone digits. The printed receipt retains the original name and down payment.
+
+A collection requires a positive amount at most equal to the current invoice debt. An identical retry of its reference returns 200, a new collection returns 201 and conflicting reuse returns 409. Receipts in the cash book include cash sales, down payments and collections on their transaction dates. The selling branch recognizes the sale only once.
+
+For credit returns the accountant queue includes `offsetSyp` and `cashRefundSyp`. Echo the latter as `expectedCashSyp` (string) on the refund request. If the split has changed, refresh the queue after 409 `REFUND_CHANGED`. The original return value remains `refundSyp`.
+
 ## Cash sales and invoices
 
 Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and branch managers are limited to their assigned branch. Operations can review or sell across branches. Recording counts, expenses or closings requires the local accountant role.
@@ -302,7 +319,7 @@ Use `/api/branches/:id/sales` with a bearer token. Sales staff, accountants and 
 | POST | `/cash/expenses` | Local accountant only. Example body `{"registerId":1,"day":"2026-12-30","reference":"EXP-152","amountSyp":"125.50","category":"TRANSPORT","note":"Courier receipt 152"}`. Use today's Damascus date. |
 | POST | `/cash/closings` | Local accountant only. Send the count fields plus today's Damascus `day` as YYYY-MM-DD. Records a final count and closes that register until the next Damascus day. |
 | GET | `/checkout` | Sales staff and Operations see register choices and available products by warehouse with selling prices. |
-| POST | `/` | Sales staff and Operations issue a completed cash invoice. Only Operations can grant a nonzero discount. |
+| POST | `/` | Sales staff and Operations issue a cash or credit invoice. Only Operations can grant a nonzero discount. |
 | GET | `/` | Managers and accountants see up to 50 sales in descending ID order. Use `beforeId` for the next page or `invoiceNo` for an exact lookup. |
 | GET | `/:saleId` | Managers and accountants can read branch receipts. Sales staff can reprint receipts they issued. |
 | GET | `/invoice/:invoiceNo` | Look up one exact invoice number with the same branch and seller checks as lookup by ID. |
@@ -345,7 +362,7 @@ Use `/api/branches/:id/returns` at the **receiving branch** with the bearer toke
 | Branch manager | PATCH `/:returnId/review` | Submit `APPROVED` or `REJECTED`. Only rejection is available when nothing arrived. |
 | Accountant | GET `/?status=APPROVED` | Find approved refunds and the exact amounts to pay. |
 | Accountant | GET `/registers` | Select a local register by ID and name. |
-| Accountant | POST `/:returnId/refund` | Record one cash payment against the selected register with a unique payment reference. |
+| Accountant | POST `/:returnId/refund` | Settle the return using a unique reference. Include the expected cash remainder for credit invoices. |
 
 Queues return up to 50 pending records in ascending ID order. Continue with `afterId`. For each invoice line, `received` can range from zero to the requested quantity. Use `SELLABLE` or `DAMAGED`. If identical units have different conditions, use separate return requests for each condition. Unreceived units become eligible for another request immediately. Rejection releases all remaining reservations.
 

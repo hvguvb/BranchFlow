@@ -11,6 +11,7 @@ const entities = {
   Branch: ['branch', Building2], Employee: ['employee', UserRound], Category: ['category', Package],
   Supplier: ['supplier', Truck], Product: ['name', Package], Warehouse: ['warehouse', Building2],
   Stock: ['auditStock', Boxes], Adjustment: ['auditAdjustment', ClipboardList], Register: ['register', Wallet],
+  Customer: ['customer', UserRound], Collection: ['collectionSyp', Wallet],
   SupplierPayment: ['supplierPaidSyp', Wallet],
   PurchaseOrder: ['purchases', Truck], Sale: ['auditSale', ReceiptText], ReturnRequest: ['auditReturn', RotateCcw], Transfer: ['auditTransfer', Truck],
 } as const
@@ -18,6 +19,7 @@ const actions = ['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE',
   'TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED','COUNT','EXPENSE','CLOSE','REQUESTED','INSPECTED',
   'REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED','AUTHORIZED','PAID']
 const labels: Record<string,string> = {
+  customerId: 'customer', depositSyp: 'depositSyp', collectionSyp: 'collectionSyp',
   paymentSyp: 'supplierPaidSyp', supplier: 'supplier', day: 'cashDay', category: 'category', amountSyp: 'expenseSyp',
   name: 'auditName', sku: 'sku', code: 'code', roles: 'auditRoles', active: 'active', accessReset: 'auditAccess',
   productId: 'name', categoryId: 'category', priceSyp: 'retail', available: 'available', damaged: 'damaged',

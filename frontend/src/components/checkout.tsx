@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Minus, Package, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { ApiError, request } from '../api'
-import { digits, decimal, hundredths } from '../money'
+import { amount, digits, decimal, hundredths } from '../money'
 import { number } from './data'
 import { SearchBox } from './directory'
 import { Editor } from './editor'
@@ -10,7 +10,7 @@ import { Totals, type Invoice } from './receipt'
 import { Button } from './ui/button'
 
 type Product = { productId: number; name: string; sku: string; warehouseId: number; warehouse: string; priceSyp: string }
-export type Options = { products: Product[]; registers: { id: number; name: string }[] }
+export type Options = { customers?: { id: number; name: string; lastFour: string }[]; products: Product[]; registers: { id: number; name: string }[] }
 type Line = { product: Product; quantity: string; discount: string }
 type Props = {
   path: string; ops: boolean; options: Options; lock: (busy: boolean) => void
@@ -80,6 +80,9 @@ export function Checkout({ path, ops, options, lock, openRegisters, complete }: 
   const [registerId, register] = useState(registers[0]?.id ?? 0)
   const [lines, setLines] = useState<Line[]>([])
   const [query, search] = useState('')
+  const [credit, setCredit] = useState(false)
+  const [customerId, pickCustomer] = useState('')
+  const [deposit, setDeposit] = useState('0')
   const [review, show] = useState(false)
   const [invoiceNo] = useState(() => 'BF-' + crypto.randomUUID().replaceAll('-', '').slice(0,16).toUpperCase())
   const [uncertain, flag] = useState(false)
@@ -88,6 +91,7 @@ export function Checkout({ path, ops, options, lock, openRegisters, complete }: 
   const visible = products.filter(p => p.warehouseId === warehouseId && (p.name + ' ' + p.sku).toLowerCase().includes(term))
   function update(items: Line[]) {
     lock(items.length > 0)
+    if (!items.length) { setCredit(false); pickCustomer(''); setDeposit('0') }
     setLines(items)
   }
   function add(product: Product) {
@@ -100,11 +104,18 @@ export function Checkout({ path, ops, options, lock, openRegisters, complete }: 
     } else update([...lines, { product, quantity: '1', discount: '' }])
   }
 
+  let depositSyp = ''
+  try { depositSyp = amount(deposit) } catch { /* Show validation inline while typing. */ }
+  const customer = options.customers?.find(c => c.id === Number(customerId))
+  const outstanding = order && depositSyp ? BigInt(order.total.replace('.', '')) - hundredths(depositSyp) : 0n
+  const validCredit = !!customer && outstanding > 0n
   async function submit() {
+    if (credit && !validCredit) throw new ApiError(400, 'INVALID_DEPOSIT')
     if (!order || !order.items.length || !registerId) throw new ApiError(400, 'INVALID_REQUEST')
     try {
       const result = await request(path, undefined, { method: 'POST',
-        body: { invoiceNo, warehouseId, registerId, lines: order.items } })
+        body: { invoiceNo, warehouseId, registerId, lines: order.items,
+          ...(credit && { credit: { customerId: Number(customerId), depositSyp } }) } })
       complete(await result.json())
     } catch (e) {
       if (e instanceof ApiError && e.status < 500 && e.code) throw e
@@ -155,14 +166,31 @@ export function Checkout({ path, ops, options, lock, openRegisters, complete }: 
         </fieldset>
         {lines.length === 100 && <p className="muted text-sm">{t('basketLimit')}</p>}
         {order && <Totals {...order}/>}
+        {!!lines.length && options.customers && <fieldset disabled={uncertain} className="grid gap-3 mb-4 min-w-0">
+          <label>{t('saleMethod')}<select value={credit ? 'credit' : 'cash'}
+            onChange={e => setCredit(e.target.value === 'credit')}>
+            <option value="cash">{t('cashInvoice')}</option>
+            <option value="credit">{t('creditInvoice')}</option>
+          </select></label>
+          {credit && (!options.customers.length ? <p className="muted text-sm">{t('noCustomers')}</p> : <>
+            <label>{t('customer')}<select value={customerId} onChange={e => pickCustomer(e.target.value)}>
+              <option disabled value="">{t('selectCustomer')}</option>
+              {options.customers.map(c => <option key={c.id} value={c.id}>{c.name} · #{c.id} · …{c.lastFour}</option>)}
+            </select></label>
+            <label>{t('depositSyp')}<input dir="ltr" inputMode="decimal" value={deposit} onChange={e => setDeposit(e.target.value)}/></label>
+            {order && (outstanding > 0n
+              ? <strong>{t('debt')} <bdi>{number(decimal(outstanding))}</bdi> {t('amount')}</strong>
+              : <p role="alert" className="error">{t('INVALID_DEPOSIT')}</p>)}
+          </>)}
+        </fieldset>}
         {uncertain && <p className="error mb-3">{t('uncertainSale')} <bdi>{invoiceNo}</bdi></p>}
-        <Button className="w-full" disabled={!order || !lines.length || !registerId} onClick={() => show(true)}>
+        <Button className="w-full" disabled={!order || !lines.length || !registerId || (credit && !validCredit)} onClick={() => show(true)}>
           {t(uncertain ? 'retry' : 'reviewSale')}
         </Button>
         {!!lines.length && !uncertain && <p className="muted text-xs mt-3">{t('cartScope')}</p>}
       </section>
     </div>
-    {review && order && <Editor title="reviewSale" submit={uncertain ? 'retry' : 'issueInvoice'}
+    {review && order && <Editor title="reviewSale" submit={uncertain ? 'retry' : credit ? 'issueCredit' : 'issueInvoice'}
       close={() => show(false)} save={submit}>
       <div><strong><bdi>{invoiceNo}</bdi></strong>
         <p className="muted"><bdi>{warehouses.get(warehouseId)}</bdi> · <bdi>{registers.find(r => r.id === registerId)?.name}</bdi></p>
@@ -172,7 +200,12 @@ export function Checkout({ path, ops, options, lock, openRegisters, complete }: 
         <bdi className="shrink-0">{order.items[i].quantity} × {number(line.product.priceSyp)}</bdi>
       </div>)}
       <Totals {...order}/>
-      <p className="muted text-sm">{t(uncertain ? 'uncertainSale' : 'cashHint')}</p>
+      {credit && customer && <div className="grid gap-1">
+        <strong>{t('creditInvoice')} · <bdi>{customer.name} #{customer.id}</bdi></strong>
+        <span>{t('depositSyp')} <bdi>{number(depositSyp)}</bdi> {t('amount')}</span>
+        <strong>{t('debt')} <bdi>{number(decimal(outstanding))}</bdi> {t('amount')}</strong>
+      </div>}
+      <p className="muted text-sm">{t(uncertain ? 'uncertainSale' : credit ? 'creditHint' : 'cashHint')}</p>
     </Editor>}
   </>
 }

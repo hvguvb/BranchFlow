@@ -142,6 +142,11 @@ BEGIN
   target := (pg_temp.checked(order_purchase(1,2,4,3,'PO-1004',
     '[{"productId":3,"quantity":2,"unitCostSyp":"171000"}]'))->'order'->>'id')::int;
   PERFORM pg_temp.checked(finish_purchase(3,2,target,'PO-1004','RECEIVED'));
+  PERFORM pg_temp.checked(save_customer(5,2,NULL,'Samer Ali','+963900000001',true));
+  PERFORM pg_temp.checked(save_customer(5,2,NULL,'ريم أحمد','+963900000002',true));
+  invoice := pg_temp.checked(sell_invoice(4,2,2,1,'CR-1001',
+    '[{"productId":2,"quantity":2,"discountSyp":0}]',1,20000))->'invoice';
+  PERFORM pg_temp.checked(collect_invoice(5,2,(invoice->>'id')::int,1,'RC-1001',50000,cash_day()));
   PERFORM pg_temp.checked(manage_inventory_record(1,'Category',NULL,5,'{"name":"Storage"}'));
 END $$;
 COMMIT;
