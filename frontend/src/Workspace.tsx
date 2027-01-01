@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, ShoppingBag, Store, Truck, Users, Wallet, Warehouse } from 'lucide-react'
+import { Settings, Boxes, Building2, ChartColumn, CircleUserRound, History, LayoutDashboard, LogOut, Package, ReceiptText, ShoppingBag, Store, Truck, Users, Wallet, Warehouse } from 'lucide-react'
 import { signOut, type Employee } from './api'
 import { Notifications, NoticeTarget, type Kind, type Notice } from './components/notifications'
 import { Brand, Loading, Preferences } from './components/common'
@@ -17,9 +17,10 @@ const Purchases = lazy(() => import('./Purchases'))
 const Transfers = lazy(() => import('./Transfers'))
 const Sales = lazy(() => import('./Sales'))
 const Returns = lazy(() => import('./Returns'))
+const CompanySettings = lazy(() => import('./CompanySettings'))
 const Audit = lazy(() => import('./Audit'))
 const icons = { overview: LayoutDashboard, reports: ChartColumn, audit: History, branches: Building2, staff: Users,
-  productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, purchases: ShoppingBag, payables: Wallet, salesDesk: Store, returns: ReceiptText, profile: CircleUserRound }
+  productCatalog: Package, warehouses: Warehouse, inventory: Boxes, transfers: Truck, purchases: ShoppingBag, payables: Wallet, salesDesk: Store, returns: ReceiptText, companySettings: Settings, profile: CircleUserRound }
 type Page = keyof typeof icons
 const destinations: Record<Kind, Page> = {
   inspect:'returns', review:'returns', refund:'returns', incoming:'transfers', delivery:'purchases',
@@ -43,6 +44,7 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
   const steps = returnSteps(user.roles)
   if (steps.length) pages.push('returns')
   if (ops || user.roles.includes('BRANCH_MANAGER')) pages.push('audit')
+  if (ops) pages.push('companySettings')
   pages.push('profile')
   const [page, setPage] = useState(pages[0])
   const navigation = useRef<HTMLElement>(null)
@@ -103,6 +105,8 @@ export default function Workspace({ user, onUser }: { user: Employee; onUser: (e
         </dl>
       </section> : page === 'overview' || page === 'reports'
         ? <Suspense fallback={<Loading/>}><Reporting ops={ops} overview={page === 'overview'}/></Suspense>
+        : page === 'companySettings'
+        ? <Suspense fallback={<Loading/>}><CompanySettings/></Suspense>
         : page === 'audit'
         ? <Suspense fallback={<Loading/>}><Audit ops={ops}/></Suspense>
         : page === 'branches' || page === 'staff'

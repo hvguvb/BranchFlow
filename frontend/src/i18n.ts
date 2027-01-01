@@ -2,6 +2,10 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 const en = {
+  businessName: 'Company name', invoicePreview: 'Invoice preview', sampleItem: 'USB-C charger',
+  futureInvoices: 'Changes apply to invoices issued after saving.',
+  greenInk: 'Green', blueInk: 'Blue', plumInk: 'Plum', brownInk: 'Brown',
+  SETTINGS_CHANGED: 'Another manager saved an update. Refresh to load their changes.',
   companySettings: 'Company settings', businessAddress: 'Company address', invoiceFooter: 'Invoice footer',
   invoiceColor: 'Invoice color', showSeller: 'Show seller ID',
   audit: 'Audit log', auditHint: 'Open an entry to review the recorded changes. Times are shown in Damascus time.',
@@ -294,6 +298,10 @@ const en = {
   WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', SALES_STAFF: 'Sales Staff', EMPLOYEE: 'Employee',
 }
 const ar: Record<keyof typeof en, string> = {
+  businessName: 'اسم الشركة', invoicePreview: 'معاينة الفاتورة', sampleItem: 'شاحن USB-C',
+  futureInvoices: 'تُطبّق التغييرات على الفواتير التي تصدر بعد الحفظ.',
+  greenInk: 'أخضر', blueInk: 'أزرق', plumInk: 'بنفسجي', brownInk: 'بني',
+  SETTINGS_CHANGED: 'حفظ مدير آخر تعديلات جديدة. حدّث الصفحة لعرضها.',
   companySettings: 'إعدادات الشركة', businessAddress: 'عنوان الشركة', invoiceFooter: 'عبارة أسفل الفاتورة',
   invoiceColor: 'لون الفاتورة', showSeller: 'إظهار رقم البائع',
   audit: 'سجل التدقيق', auditHint: 'افتح أي عملية لمراجعة تفاصيلها. التوقيت المعروض هو توقيت دمشق.',
