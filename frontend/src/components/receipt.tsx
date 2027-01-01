@@ -5,11 +5,25 @@ import { decimal, hundredths } from '../money'
 import { number } from './data'
 import { Brand } from './common'
 
+export type Company = {
+  id: number; name: string; phone: string; address: string; footer: string; accent: string; showSeller: boolean
+}
+
+export function CompanyHeading({ company }: { company?: Company }) {
+  if (!company) return <Brand/>
+  return <div className="invoice-company">
+    <strong style={{color: company.accent}}><bdi>{company.name}</bdi></strong>
+    {company.address && <div dir="auto">{company.address}</div>}
+    {company.phone && <div><bdi dir="ltr">{company.phone}</bdi></div>}
+  </div>
+}
+
 export type Sale = {
   credit?: boolean; customerId?: number; customerName?: string; depositSyp?: string
   id: number; invoiceNo: string; registerId: number; warehouseId: number; soldAt: string; soldById: number; totalSyp: string
 }
 export type Invoice = Sale & {
+  company?: Company
   branchId: number; grossSyp: string; discountSyp: string
   lines: { id: number; name: string; sku: string; quantity: number; unitPriceSyp: string; discountSyp: string; totalSyp: string }[]
 }
@@ -38,14 +52,14 @@ export function Receipt({ invoice, next, issued }: { invoice: Invoice; next: () 
       <Button onClick={() => window.print()}><Printer size={17}/>{t('printInvoice')}</Button>
     </div>
     <article className="panel receipt">
-      <div className="receipt-header">
-        <Brand/>
+      <div className="receipt-header" style={{borderColor:invoice.company?.accent}}>
+        <CompanyHeading company={invoice.company}/>
         <div><h2>{t(invoice.customerId ? 'creditInvoice' : 'cashInvoice')}</h2><strong><bdi>{invoice.invoiceNo}</bdi></strong></div>
       </div>
       <div className="receipt-info">
         <SoldAt value={invoice.soldAt}/>
         <span>{t('branch')} #{invoice.branchId}</span><span>{t('register')} #{invoice.registerId}</span>
-        <span>{t('warehouse')} #{invoice.warehouseId}</span><span>{t('seller')} #{invoice.soldById}</span>
+        <span>{t('warehouse')} #{invoice.warehouseId}</span>{invoice.company?.showSeller !== false && <span>{t('seller')} #{invoice.soldById}</span>}
       </div>
       <table className="catalog-table">
         <thead><tr>{['name','quantity','priceSyp','discount','total'].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
@@ -63,6 +77,7 @@ export function Receipt({ invoice, next, issued }: { invoice: Invoice; next: () 
         <span>{t('depositSyp')} <bdi>{number(invoice.depositSyp)}</bdi> {t('amount')}</span>
         <strong>{t('originalDebt')} <bdi>{number(decimal(BigInt(invoice.totalSyp.replace('.', '')) - hundredths(invoice.depositSyp)))}</bdi> {t('amount')}</strong>
       </div>}
+      {invoice.company?.footer && <p className="invoice-footer" dir="auto">{invoice.company.footer}</p>}
     </article>
   </div>
 }
