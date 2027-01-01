@@ -262,7 +262,20 @@ model Collection {
   @@index([branchId, paidAt])
 }
 
+model CompanySettings {
+  id         Int     @id @default(autoincrement())
+  name       String
+  phone      String  @default("")
+  address    String  @default("")
+  footer     String  @default("")
+  accent     String  @default("#077759")
+  showSeller Boolean @default(true)
+  sales      Sale[]
+}
+
 model Sale {
+  settingsId Int?
+  company    CompanySettings? @relation(fields: [settingsId], references: [id], onUpdate: Restrict, onDelete: Restrict)
   customerId   Int?
   customerName String?
   depositSyp   Decimal? @db.Decimal(18, 2)
