@@ -167,3 +167,22 @@ it('preserves snapshots, precise discounts, register credit, profit and one audi
   expect(await db.sql`SELECT to_jsonb(sum("grossSyp"-"discountSyp"-"netCostSyp")::text) AS data
     FROM "ProfitEvent" WHERE "productId" IN (2,3)`).toEqual(['25.95']);
 }, 90_000);
+
+it('limits branding edits, rejects stale revisions and preserves invoice reprints', async () => {
+  const edit = (token: string, data: object) =>
+    http.patch('/api/company').auth(token,{type:'bearer'}).send(data);
+  const initial = (await get('/api/company',ops).expect(200)).body;
+  const profile = { ...initial, name:'متجر الشام', footer:'شكراً لزيارتكم', showSeller:false };
+  await edit(manager,profile).expect(403);
+  await get('/api/company',seller).expect(403);
+  await edit(ops,{...profile,accent:'bad'}).expect(400);
+  const saved = (await edit(ops,profile).expect(200)).body;
+  expect((await edit(ops,profile).expect(200)).body).toEqual(saved);
+  await edit(ops,{...initial,name:'Outdated'}).expect(409);
+  await edit(ops,{...saved,name:'New name'}).expect(200);
+  const old = (await get(sales+'/invoice/ALP1',ops).expect(200)).body;
+  expect(old.company.name).toBe(initial.name);
+  const events = await get('/api/audit?entity=CompanySettings',ops).expect(200);
+  expect(events.body.entries).toHaveLength(2);
+},120000);
+
