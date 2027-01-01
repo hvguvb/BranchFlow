@@ -1,5 +1,10 @@
 BEGIN;
 
+-- Global profile changes, like the product catalog, belong to no single branch.
+ALTER TABLE "AuditEvent" DROP CONSTRAINT "audit_scope";
+ALTER TABLE "AuditEvent" ADD CONSTRAINT "audit_scope"
+  CHECK (("branchId" IS NULL) = (entity IN ('Category','Supplier','Product','CompanySettings')));
+
 -- Each invoice references the revision that was current at checkout.
 CREATE TABLE "CompanySettings" (
   id serial PRIMARY KEY,

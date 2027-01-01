@@ -185,4 +185,3 @@ it('limits branding edits, rejects stale revisions and preserves invoice reprint
   const events = await get('/api/audit?entity=CompanySettings',ops).expect(200);
   expect(events.body.entries).toHaveLength(2);
 },120000);
-
