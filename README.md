@@ -2,19 +2,28 @@
 
 BranchFlow is a bilingual sales and inventory system for a company with multiple branches. The [Express API](docs/api.md) handles sign-in, branch and employee management, [product pricing](docs/api.md#products-and-skus), [warehouse inventory, alerts and adjustment approvals](docs/api.md#warehouse-stock-and-counts), [cash registers, checkout and invoices](docs/api.md#cash-sales-and-invoices), and sales summaries. See the [requirements](BranchFlow.md), [system design](docs/architecture.md) and [Prisma model](prisma/schema.prisma).
 
-## Run the React client
+## Explore the sample company
 
-Use Node 22.19 and install the client dependencies once from the project root.
+[دليل التجربة بالعربية](docs/demo-ar.md) · [API reference](docs/api.md) · [Database setup](#create-a-local-development-database)
+
+Use Node.js 22.19 and PostgreSQL server tools (`initdb` and `postgres`). On Windows the demo detects the standard PostgreSQL installation folder. For other installations set `PG_BIN` to the server's bin directory. Run these commands from the project root.
 
 ```powershell
-Push-Location frontend
 npm ci
-Pop-Location
+npm --prefix backend ci
+npm --prefix frontend ci
+npm run demo
 ```
 
-### Explore the sample company
+Open the URL printed in the terminal, usually [the local demo](http://127.0.0.1:5175). Pick a role without entering credentials. Sign out to switch roles. The demo includes three branches, four warehouses, four registers, twelve products and recent sales, returns and customer balances in SYP. Stop with Ctrl+C. Each start builds a fresh disposable database and uses a separate session cookie. Changes never go to the configured PostgreSQL database.
 
-With the backend and frontend dependencies and PostgreSQL tools installed, run `npm run demo` from the project root. Open [the local demo](http://127.0.0.1:5175) and choose a role. Sign out to switch roles. The demo has three branches, four warehouses, four registers, twelve products and 92 invoices, including recent sales for the current dashboard. Stop with Ctrl+C. Each start builds a fresh disposable database and uses a separate session cookie. Changes never go to the configured PostgreSQL database.
+### Customize an invoice
+
+As **Branch Operations Manager**, open **Company settings**. Enter a business name, address, phone number and footer. Preview the color and seller ID setting, then save. Sign out and choose the Aleppo salesperson. Sell a charger (`CHG-20`) and select **Print invoice**. Change the company name again and reopen that invoice to check that its original heading is preserved. Operations can review changes in **Audit log**.
+
+For an existing installation, back up the configured database and run `npm run db:migrate` and `npm run db:generate` before restarting the API. Invoices issued before the settings migration retain their original BranchFlow heading.
+
+### Run the client and API separately
 
 To run the two processes separately, start the API and matching web command in separate terminals from the project root.
 

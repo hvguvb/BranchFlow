@@ -1,5 +1,30 @@
 # Employee and manager API
 
+## Company and invoice settings
+
+Only a Branch Operations Manager can read or change the company profile. Both routes require a bearer token. Other roles receive HTTP 403. A seller with invoice access can still read that invoice's heading.
+
+- `GET /api/company` returns the current profile and its revision ID.
+- `PATCH /api/company` accepts the full profile as JSON. Send the ID from the last read and all six settings. Use empty strings to clear optional text.
+
+```json
+{
+  "id": 1,
+  "name": "BranchFlow",
+  "phone": "",
+  "address": "Aleppo",
+  "footer": "Thank you",
+  "accent": "#235198",
+  "showSeller": true
+}
+```
+
+A name is required (120 characters maximum). Phone, address and footer allow up to 32, 180 and 240 characters respectively. Valid colors are `#077759`, `#235198`, `#7A3D75` and `#90451B`. Invalid input returns HTTP 400.
+
+On success, keep the returned revision for the next edit. Repeating the current values returns the existing profile without an extra audit event. A stale ID with different values returns HTTP 409 (`SETTINGS_CHANGED`). Read the current version and review the differences before saving again.
+
+Each new sale references the profile in effect at checkout. Reprints use that revision, including its seller ID visibility. The flag controls presentation only. Older sales without a revision retain the default header. To review changes, filter the Operations audit log by `entity=CompanySettings`.
+
 ## Try the disposable demo
 
 Run `npm run api:demo` from the project root after installing the backend dependencies. Use a second PowerShell 7 window for the requests below. Enter the temporary password shown in the first window.
