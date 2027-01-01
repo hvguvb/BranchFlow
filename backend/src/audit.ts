@@ -8,7 +8,7 @@ const day = z.iso.date().refine(value => !value.startsWith('0000'));
 const filters = z.strictObject({
   branchId: z.union([pathId, z.literal('company')]).optional(),
   entity: z.enum(['Branch','Employee','Category','Supplier','Product','Warehouse','Stock',
-    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment','Customer','OpeningDebt','Collection']).optional(),
+    'Adjustment','Register','Sale','ReturnRequest','Transfer','PurchaseOrder','SupplierPayment','Customer','OpeningDebt','Collection','CompanySettings']).optional(),
   action: z.enum(['BOOTSTRAP','CREATE','UPDATE','ARCHIVE','RESTORE','DEACTIVATE','REACTIVATE',
     'TRANSFER_IN','TRANSFER_OUT','THRESHOLD','OPENING','REQUEST','APPROVED','REJECTED',
     'COUNT','CLOSE','EXPENSE','REQUESTED','INSPECTED','REFUNDED','DISPATCH','RECEIPT','RECEIVED','CANCELLED','AUTHORIZED','PAID']).optional(),
@@ -51,6 +51,7 @@ function present({ details, ...event }: Event, ops: boolean) {
     ReturnRequest: ['reference','invoiceNo', ...(ops ? ['sellingBranchId','receivingBranchId','warehouseId'] : [])],
   };
   const snapshots: Record<string, string[]> = {
+    CompanySettings: ['name','phone','address','footer','accent','showSeller'],
     Customer: ['name','active'], Employee: ['name','roles','active'], Branch: ['name','code'], Warehouse: ['name'],
     Product: ['name','sku','priceSyp','categoryId','active'], Supplier: ['name'], Category: ['name'],
     Stock: ['productId','warehouseId','available','damaged','lowThreshold'],
@@ -87,7 +88,7 @@ export function auditRoutes(sql: Sql) {
         SELECT a.*, b.name AS branch, e.name AS actor, e.id AS visible_actor,
           CASE WHEN a.entity IN ('ReturnRequest','Transfer','Register','PurchaseOrder','SupplierPayment','Collection') THEN a.details->>'reference' END AS ref,
           CASE WHEN a.entity IN ('Sale','ReturnRequest','Collection') THEN a.details->>'invoiceNo' END AS invoice,
-          CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register','Customer')
+          CASE WHEN a.entity IN ('Employee','Branch','Product','Warehouse','Supplier','Category','Register','Customer','CompanySettings')
             THEN coalesce(a.details->'after'->>'name',a.details->'before'->>'name',a.details->>'name') END AS subject
         FROM "AuditEvent" a LEFT JOIN "Branch" b ON b.id=a."branchId"
         LEFT JOIN "Employee" e ON e.id=a."actorId" AND (${Number(ops)}=1 OR e."branchId"=a."branchId")

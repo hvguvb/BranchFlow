@@ -2,6 +2,8 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 const en = {
+  companySettings: 'Company settings', businessAddress: 'Company address', invoiceFooter: 'Invoice footer',
+  invoiceColor: 'Invoice color', showSeller: 'Show seller ID',
   audit: 'Audit log', auditHint: 'Open an entry to review the recorded changes. Times are shown in Damascus time.',
   auditSearch: 'Employee, name, invoice or reference', auditApply: 'Search', auditScope: 'All activity',
   auditCompany: 'Company records', auditEntity: 'Record type', auditAction: 'Action', auditAllTypes: 'All records',
@@ -292,6 +294,8 @@ const en = {
   WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', SALES_STAFF: 'Sales Staff', EMPLOYEE: 'Employee',
 }
 const ar: Record<keyof typeof en, string> = {
+  companySettings: 'إعدادات الشركة', businessAddress: 'عنوان الشركة', invoiceFooter: 'عبارة أسفل الفاتورة',
+  invoiceColor: 'لون الفاتورة', showSeller: 'إظهار رقم البائع',
   audit: 'سجل التدقيق', auditHint: 'افتح أي عملية لمراجعة تفاصيلها. التوقيت المعروض هو توقيت دمشق.',
   auditSearch: 'الموظف أو الاسم أو رقم الفاتورة أو المرجع', auditApply: 'بحث', auditScope: 'كل العمليات',
   auditCompany: 'سجلات الشركة', auditEntity: 'نوع السجل', auditAction: 'الإجراء', auditAllTypes: 'كل السجلات',
