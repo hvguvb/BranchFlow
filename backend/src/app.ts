@@ -1,3 +1,4 @@
+import { companyRoutes } from './company.ts';
 import { notifications } from './notifications.ts';
 import { parseCookie } from 'cookie';
 import express, { type ErrorRequestHandler, type Request, type Response } from 'express';
@@ -109,6 +110,7 @@ export function createApp(sql: Sql, options: { secret: string; secureCookies: bo
     if (Object.keys(req.query).length) return invalid(res);
     res.set('Cache-Control','no-store').json(await notifications(sql, res.locals.actor));
   });
+  api.use('/company', companyRoutes(sql));
   api.use(reportRoutes(sql));
   api.use('/audit', auditRoutes(sql));
   api.use('/categories', inventoryRoutes(sql, 'Category'));
