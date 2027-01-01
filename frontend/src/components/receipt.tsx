@@ -54,7 +54,7 @@ export function Receipt({ invoice, next, issued }: { invoice: Invoice; next: () 
     <article className="panel receipt">
       <div className="receipt-header" style={{borderColor:invoice.company?.accent}}>
         <CompanyHeading company={invoice.company}/>
-        <div><h2>{t(invoice.customerId ? 'creditInvoice' : 'cashInvoice')}</h2><strong><bdi>{invoice.invoiceNo}</bdi></strong></div>
+        <div><h2>{t(invoice.customerId ? 'creditInvoice' : 'cashInvoice')}</h2><strong className="invoice-number"><bdi>{invoice.invoiceNo}</bdi></strong></div>
       </div>
       <div className="receipt-info">
         <SoldAt value={invoice.soldAt}/>
